@@ -1,5 +1,6 @@
 package com.ella.music.ui.components
 
+import com.ella.music.ui.components.EllaIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,8 +17,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Play
 
 @Composable
 fun AppleStylePlayButton(
@@ -35,7 +34,7 @@ fun AppleStylePlayButton(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Icon(
-            imageVector = MiuixIcons.Regular.Play,
+            imageVector = EllaIcons.Play,
             contentDescription = null,
             tint = Color.Black.copy(alpha = 0.78f),
             modifier = Modifier.size(18.dp)

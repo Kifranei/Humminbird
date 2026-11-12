@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ella.music.ui.components.EllaIcons
 import com.ella.music.BuildConfig
 import com.ella.music.R
 import com.ella.music.ui.components.LocalSettingsCardFrosting
@@ -44,10 +45,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
-import top.yukonga.miuix.kmp.icon.basic.Check
-import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -67,7 +64,7 @@ internal fun HyperOsNoUpdateView(
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            text = stringResource(R.string.about_app_name),
+            text = "Halcyon",
             fontSize = 36.sp,
             fontWeight = FontWeight.Bold,
             color = MiuixTheme.colorScheme.onSurface,
@@ -94,7 +91,7 @@ internal fun HyperOsNoUpdateView(
                     )
 
                     Icon(
-                        imageVector = MiuixIcons.Regular.Refresh,
+                        imageVector = EllaIcons.Refresh,
                         contentDescription = null,
                         modifier = Modifier
                             .size(15.dp)
@@ -136,7 +133,7 @@ internal fun HyperOsNoUpdateView(
                             fontWeight = FontWeight.Medium
                         )
                         Icon(
-                            imageVector = MiuixIcons.Basic.ArrowRight,
+                            imageVector = EllaIcons.ChevronForward,
                             contentDescription = null,
                             modifier = Modifier.size(12.dp),
                             tint = linkColor
@@ -194,7 +191,7 @@ internal fun HyperOsNewUpdateHeaderCard(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = stringResource(R.string.about_app_name),
+                text = "Halcyon",
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
                 color = MiuixTheme.colorScheme.onSurface
@@ -203,7 +200,7 @@ internal fun HyperOsNewUpdateHeaderCard(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "${stringResource(R.string.about_app_name)} ${release.tagName}",
+                text = "Halcyon ${release.tagName}",
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
                 color = MiuixTheme.colorScheme.onSurface
@@ -293,7 +290,7 @@ internal fun HyperOsChangelogCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = MiuixIcons.Basic.Check,
+                        imageVector = EllaIcons.Ok,
                         contentDescription = null,
                         modifier = Modifier.size(13.dp),
                         tint = MiuixTheme.colorScheme.primary

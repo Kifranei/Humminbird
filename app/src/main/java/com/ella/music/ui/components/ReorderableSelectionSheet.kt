@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ella.music.ui.components.EllaIcons
 import com.ella.music.R
 import com.ella.music.ui.playlist.ImmediateOrLongPressDragGestureDetector
 import sh.calvin.reorderable.ReorderableItem
@@ -40,10 +41,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Check
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 data class ReorderableSelectionItem(
@@ -71,7 +68,7 @@ fun XiaomiCircleCheckbox(
     ) {
         if (checked) {
             Icon(
-                imageVector = MiuixIcons.Basic.Check,
+                imageVector = EllaIcons.Ok,
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier.size(16.dp)
@@ -88,10 +85,12 @@ fun ReorderableSelectionSheet(
     items: List<ReorderableSelectionItem>,
     defaultItems: List<ReorderableSelectionItem>? = null,
     maxSelectCount: Int? = null,
+    minSelectCount: Int? = null,
     onExceedMaxSelect: (() -> Unit)? = null,
     onDismissRequest: () -> Unit,
     onSave: (List<ReorderableSelectionItem>) -> Unit,
-    onReset: (() -> Unit)? = null
+    onReset: (() -> Unit)? = null,
+    footerContent: (@Composable (List<ReorderableSelectionItem>) -> Unit)? = null
 ) {
     if (!show) return
 
@@ -106,8 +105,19 @@ fun ReorderableSelectionSheet(
 
     fun toggleItem(id: String) {
         val item = localItems.firstOrNull { it.id == id } ?: return
-        if (!item.enabled && maxSelectCount != null && localItems.count { it.enabled } >= maxSelectCount) onExceedMaxSelect?.invoke()
-        else localItems = localItems.map { if (it.id == id) it.copy(enabled = !it.enabled) else it }
+        if (!item.enabled && maxSelectCount != null && localItems.count { it.enabled } >= maxSelectCount) {
+            onExceedMaxSelect?.invoke()
+        } else if (item.enabled && minSelectCount != null && localItems.count { it.enabled } <= minSelectCount) {
+            return
+        } else {
+            localItems = localItems.map { if (it.id == id) it.copy(enabled = !it.enabled) else it }
+        }
+    }
+
+    fun applySelection(requested: Set<String>) {
+        if (minSelectCount != null && requested.size < minSelectCount) return
+        val allowed = if (maxSelectCount == null) requested else requested.take(maxSelectCount.coerceAtLeast(0)).toSet()
+        localItems = localItems.map { it.copy(enabled = it.id in allowed) }
     }
 
     EllaMiuixBottomSheet(
@@ -130,7 +140,7 @@ fun ReorderableSelectionSheet(
             ) {
                 IconButton(onClick = onDismissRequest) {
                     Icon(
-                        imageVector = MiuixIcons.Regular.Close,
+                        imageVector = EllaIcons.Close,
                         contentDescription = stringResource(R.string.common_cancel),
                         tint = MiuixTheme.colorScheme.onSurface,
                         modifier = Modifier.size(24.dp)
@@ -162,7 +172,7 @@ fun ReorderableSelectionSheet(
                     }
                 ) {
                     Icon(
-                        imageVector = MiuixIcons.Regular.Ok,
+                        imageVector = EllaIcons.Ok,
                         contentDescription = stringResource(R.string.common_save),
                         tint = MiuixTheme.colorScheme.primary,
                         modifier = Modifier.size(24.dp)
@@ -176,7 +186,9 @@ fun ReorderableSelectionSheet(
                 InvertSelectionButton({
                     val selected = localItems.filter { it.enabled }.mapTo(linkedSetOf()) { it.id }
                     val inverted = invertedSelection(localItems.map { it.id }, selected, maxSelectCount)
-                    localItems = localItems.map { it.copy(enabled = it.id in inverted) }
+                    if (minSelectCount == null || inverted.size >= minSelectCount) {
+                        localItems = localItems.map { it.copy(enabled = it.id in inverted) }
+                    }
                 })
             }
             LazyColumn(
@@ -185,10 +197,8 @@ fun ReorderableSelectionSheet(
                     .weight(1f, fill = false)
                     .dragSelectList(listState, true, remember(localItems) { localItems.map { it.id } },
                         localItems.filter { it.enabled }.mapTo(linkedSetOf()) { it.id },
-                        onSelectionChange = { requested ->
-                            val allowed = if (maxSelectCount == null) requested else requested.take(maxSelectCount.coerceAtLeast(0)).toSet()
-                            localItems = localItems.map { it.copy(enabled = it.id in allowed) }
-                        }, onToggle = ::toggleItem, excludedStartWidth = 64.dp),
+                        onSelectionChange = ::applySelection,
+                        onToggle = ::toggleItem, excludedStartWidth = 64.dp),
                 state = listState,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -230,6 +240,12 @@ fun ReorderableSelectionSheet(
                                 )
                             }
                         }
+                    }
+                }
+
+                if (footerContent != null) {
+                    item(key = "footer-content") {
+                        footerContent(localItems)
                     }
                 }
 

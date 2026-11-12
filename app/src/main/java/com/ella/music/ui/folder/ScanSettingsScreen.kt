@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ella.music.R
 import com.ella.music.ui.components.ConfirmDangerDialog
+import com.ella.music.ui.components.EllaIcons
 import com.ella.music.ui.components.EllaSmallTopAppBar
 import com.ella.music.ui.components.ScanRefreshIconButton
 import com.ella.music.ui.components.ellaPageBackground
@@ -41,9 +42,10 @@ import com.ella.music.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Back
+import com.ella.music.ui.components.GlassChevronBackwardIcon
+import com.ella.music.ui.components.toast
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 
@@ -113,7 +115,7 @@ fun ScanSettingsScreen(
                     mainViewModel.settingsManager.addUsbFolderUri(uri.toString())
                     mainViewModel.scanMusic()
                 }
-                Toast.makeText(context, R.string.folder_usb_added, Toast.LENGTH_SHORT).show()
+                context.toast(R.string.folder_usb_added)
             } else {
                 scope.launch {
                     mainViewModel.settingsManager.setUseAndroidMediaLibrary(false)
@@ -126,20 +128,22 @@ fun ScanSettingsScreen(
         }
     }
 
+    val pageBackground = ellaPageBackground()
+    val folderBackdrop = rememberLayerBackdrop()
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(ellaPageBackground())
-            .windowInsetsPadding(WindowInsets.statusBars)
+            .background(pageBackground)
     ) {
         EllaSmallTopAppBar(
+            backdrop = folderBackdrop,
             title = stringResource(R.string.folder_scan_settings),
-            color = ellaPageBackground(),
+            color = pageBackground,
             navigationIcon = {
                 if (showBackButton) {
                     IconButton(onClick = onBack) {
                         Icon(
-                            imageVector = MiuixIcons.Regular.Back,
+                            imageVector = GlassChevronBackwardIcon,
                             contentDescription = stringResource(R.string.common_back),
                             tint = MiuixTheme.colorScheme.onSurface,
                             modifier = Modifier.size(24.dp)
@@ -156,7 +160,7 @@ fun ScanSettingsScreen(
                 )
                 IconButton(onClick = { folderPicker.launch(null) }) {
                     Icon(
-                        imageVector = MiuixIcons.Regular.Add,
+                        imageVector = EllaIcons.Add,
                         contentDescription = stringResource(R.string.folder_add_custom_directory),
                         tint = MiuixTheme.colorScheme.onSurface,
                         modifier = Modifier.size(24.dp)
@@ -167,7 +171,7 @@ fun ScanSettingsScreen(
 
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().layerBackdrop(folderBackdrop),
             contentPadding = PaddingValues(bottom = 120.dp)
         ) {
             if (isScanning) {
@@ -229,11 +233,7 @@ fun ScanSettingsScreen(
                                 }
                                 nextBlockedFolders.joinToString("；")
                             }
-                            Toast.makeText(
-                                context,
-                                if (visible) R.string.scan_folder_added else R.string.scan_folder_unselected,
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            context.toast(if (visible) R.string.scan_folder_added else R.string.scan_folder_unselected)
                         }
                     },
                     onRemove = { folderPath ->
@@ -297,6 +297,18 @@ fun ScanSettingsScreen(
                         mainViewModel.scanMusic()
                     }
                     showBlockedDialog = false
+                },
+                onAdd = { path ->
+                    val normalizedPath = path.normalizeFolderPath()
+                    scope.launch {
+                        mainViewModel.settingsManager.updateScanExcludeFolders { current ->
+                            (current.toFolderSettingList() + normalizedPath)
+                                .distinctBy { it.normalizeFolderPath().lowercase(Locale.ROOT) }
+                                .joinToString("；")
+                        }
+                        mainViewModel.scanMusic()
+                    }
+                    context.toast(R.string.scan_folder_unselected)
                 }
             )
         }
@@ -324,7 +336,7 @@ fun ScanSettingsScreen(
                         // Removing a directory only saves the selection, exactly like the row
                         // checkbox: the library is not rescanned behind the user's back. Press the
                         // scan button in this card (or pull to refresh) when the change should apply.
-                        Toast.makeText(context, R.string.scan_folder_removed, Toast.LENGTH_SHORT).show()
+                        context.toast(R.string.scan_folder_removed)
                     }
                     pendingRemoveScanFolder = null
                 }
@@ -342,7 +354,7 @@ fun ScanSettingsScreen(
                     scope.launch {
                         mainViewModel.settingsManager.removeUsbFolderUri(uri)
                     }
-                    Toast.makeText(context, R.string.folder_usb_removed, Toast.LENGTH_SHORT).show()
+                    context.toast(R.string.folder_usb_removed)
                     pendingRemoveUsbUri = null
                 }
             )

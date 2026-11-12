@@ -47,14 +47,13 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.ella.music.ui.components.EllaIcons
 import com.ella.music.MainActivity
 import com.ella.music.ui.navigation.EXTRA_SHORTCUT_ROUTE
 import com.ella.music.ui.navigation.Screen
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Close
 
 /**
  * Process-wide performance tracking singleton that maintains the [FramePerformanceSampler]
@@ -326,7 +325,7 @@ internal fun PerformanceFloatingToolbarContent(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = MiuixIcons.Regular.Close,
+                imageVector = EllaIcons.Close,
                 contentDescription = "关闭",
                 tint = Color(0xCCFFFFFF),
                 modifier = Modifier.size(13.dp)

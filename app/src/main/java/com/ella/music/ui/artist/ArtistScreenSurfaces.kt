@@ -12,6 +12,7 @@ import com.ella.music.ui.components.ConfirmDangerDialog
 import com.ella.music.ui.components.EllaMiuixBottomSheet
 import com.ella.music.ui.components.createPlaylistOrShowDuplicateToast
 import com.ella.music.ui.components.launchTagEditorOption
+import com.ella.music.ui.components.toast
 import com.ella.music.viewmodel.MainViewModel
 
 @Composable
@@ -39,7 +40,9 @@ internal fun ArtistScreenSurfaces(
     tagEditorSong: Song?,
     onTagEditorSongChange: (Song?) -> Unit,
     songInfoSheetSong: Song?,
-    onSongInfoSheetSongChange: (Song?) -> Unit
+    onSongInfoSheetSongChange: (Song?) -> Unit,
+    aiInterpretationSong: Song?,
+    onAiInterpretationSongChange: (Song?) -> Unit
 ) {
     com.ella.music.ui.components.SongMoreActionHost(
         actionSong = actionSong,
@@ -70,11 +73,7 @@ internal fun ArtistScreenSurfaces(
                     selectedPlaylists.forEach { playlist ->
                         mainViewModel.addSongsToPlaylist(playlist.id, listOf(song), appendToEnd)
                     }
-                    android.widget.Toast.makeText(
-                        context,
-                        context.getString(R.string.player_added_to_playlists, selectedPlaylists.size),
-                        android.widget.Toast.LENGTH_SHORT
-                    ).show()
+                    context.toast(context.getString(R.string.player_added_to_playlists, selectedPlaylists.size))
                     onPlaylistPickerSongChange(null)
                 }
             )
@@ -114,11 +113,7 @@ internal fun ArtistScreenSurfaces(
                     selectedPlaylists.forEach { playlist ->
                         mainViewModel.addSongsToPlaylist(playlist.id, songsToAdd, appendToEnd)
                     }
-                    android.widget.Toast.makeText(
-                        context,
-                        context.getString(R.string.player_added_to_playlists, selectedPlaylists.size),
-                        android.widget.Toast.LENGTH_SHORT
-                    ).show()
+                    context.toast(context.getString(R.string.player_added_to_playlists, selectedPlaylists.size))
                     onPlaylistPickerSongsChange(null)
                     onFinishSelectionMode()
                 }
@@ -163,8 +158,8 @@ internal fun ArtistScreenSurfaces(
             ArtistTagEditorMenu(
                 song = song,
                 onDismiss = { onTagEditorSongChange(null) },
-                onOptionClick = { option ->
-                    launchTagEditorOption(context, option)
+                onOptionClick = { option, launchMode ->
+                    launchTagEditorOption(context, option, launchMode)
                     onTagEditorSongChange(null)
                 }
             )
@@ -183,7 +178,26 @@ internal fun ArtistScreenSurfaces(
                 onPickerTitleChange = { pickerTitle.value = it },
                 song = song,
                 mainViewModel = mainViewModel,
+                onAiInterpret = {
+                    onSongInfoSheetSongChange(null)
+                    onAiInterpretationSongChange(song)
+                },
                 onDismiss = { onSongInfoSheetSongChange(null) }
+            )
+        }
+    }
+
+    aiInterpretationSong?.let { song ->
+        EllaMiuixBottomSheet(
+            show = true,
+            enableNestedScroll = false,
+            title = stringResource(R.string.song_more_ai_title),
+            onDismissRequest = { onAiInterpretationSongChange(null) }
+        ) {
+            ArtistAiInterpretationMenu(
+                song = song,
+                mainViewModel = mainViewModel,
+                onDismiss = { onAiInterpretationSongChange(null) }
             )
         }
     }

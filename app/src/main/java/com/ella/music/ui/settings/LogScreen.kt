@@ -36,14 +36,14 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import com.ella.music.ui.components.EllaIcons
 import com.ella.music.ui.components.EllaMiuixDialog
 import com.ella.music.ui.components.EllaMiuixDialogActions
 import com.ella.music.ui.components.EllaSmallTopAppBar
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Share
-import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
+import com.ella.music.ui.components.GlassChevronBackwardIcon
+import com.ella.music.ui.components.EllaSpinnerPreference
+import com.ella.music.ui.components.toast
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -106,7 +106,7 @@ fun LogScreen(
     val copiedToast = stringResource(R.string.logs_copied)
 
     fun showToast(text: String) {
-        Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+        context.toast(text)
     }
 
     fun shareLogs() {
@@ -172,7 +172,7 @@ fun LogScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
-                            imageVector = MiuixIcons.Regular.Back,
+                            imageVector = GlassChevronBackwardIcon,
                             contentDescription = stringResource(R.string.common_back)
                         )
                     }
@@ -182,7 +182,7 @@ fun LogScreen(
                         onClick = ::shareLogs
                     ) {
                         Icon(
-                            imageVector = MiuixIcons.Regular.Share,
+                            imageVector = EllaIcons.Share,
                             contentDescription = stringResource(R.string.logs_share_action)
                         )
                     }
@@ -191,7 +191,7 @@ fun LogScreen(
                         onClick = { showClearDialog = true }
                     ) {
                         Icon(
-                            imageVector = MiuixIcons.Regular.Delete,
+                            imageVector = EllaIcons.Delete,
                             contentDescription = stringResource(R.string.logs_clear_action),
                             tint = MiuixTheme.colorScheme.error
                         )
@@ -276,17 +276,19 @@ fun LogScreen(
 
             item("filters") {
                 DiagnosticsCard {
-                    WindowDropdownPreference(
+                    val levelLabels = listOf(allLabel) + EllaLogLevelFilter.entries.map { stringResource(it.labelRes) }
+                    EllaSpinnerPreference(
                         title = stringResource(R.string.logs_level_filter),
-                        items = listOf(allLabel) + EllaLogLevelFilter.entries.map { stringResource(it.labelRes) },
+                        items = levelLabels.map { DropdownItem(title = it) },
                         selectedIndex = selectedLevel?.let { EllaLogLevelFilter.entries.indexOf(it) + 1 } ?: 0,
                         onSelectedIndexChange = { index ->
                             selectedLevel = if (index == 0) null else EllaLogLevelFilter.entries[index - 1]
                         }
                     )
-                    WindowDropdownPreference(
+                    val typeLabels = listOf(allLabel) + EllaLogTypeFilter.entries.map { stringResource(it.labelRes) }
+                    EllaSpinnerPreference(
                         title = stringResource(R.string.logs_type_filter),
-                        items = listOf(allLabel) + EllaLogTypeFilter.entries.map { stringResource(it.labelRes) },
+                        items = typeLabels.map { DropdownItem(title = it) },
                         selectedIndex = selectedType?.let { EllaLogTypeFilter.entries.indexOf(it) + 1 } ?: 0,
                         onSelectedIndexChange = { index ->
                             selectedType = if (index == 0) null else EllaLogTypeFilter.entries[index - 1]

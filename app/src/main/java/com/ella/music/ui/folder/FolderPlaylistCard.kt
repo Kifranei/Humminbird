@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ella.music.ui.components.EllaIcons
 import com.ella.music.R
 import com.ella.music.data.model.FolderPlaylist
 import com.ella.music.data.model.formatPlaybackDuration
@@ -35,9 +36,6 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.More
-import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -122,7 +120,7 @@ internal fun FolderPlaylistCard(
             if (!selectionMode) {
                 IconButton(onClick = onSync) {
                     Icon(
-                        imageVector = MiuixIcons.Regular.Refresh,
+                        imageVector = EllaIcons.Refresh,
                         contentDescription = stringResource(R.string.folder_playlist_more_refresh),
                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.size(20.dp)
@@ -130,7 +128,7 @@ internal fun FolderPlaylistCard(
                 }
                 IconButton(onClick = onMore) {
                     Icon(
-                        imageVector = MiuixIcons.Regular.More,
+                        imageVector = EllaIcons.More,
                         contentDescription = stringResource(R.string.player_more_actions),
                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.size(22.dp)

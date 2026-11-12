@@ -21,15 +21,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +39,7 @@ import com.ella.music.R
 import com.ella.music.data.model.FolderPlaylist
 import com.ella.music.data.model.Song
 import com.ella.music.data.model.albumIdentityId
+import com.ella.music.ui.components.EllaIcons
 import com.ella.music.ui.components.EllaMiuixBottomSheet
 import com.ella.music.ui.components.EllaSearchBar
 import top.yukonga.miuix.kmp.basic.TextField
@@ -66,8 +63,6 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.PopupPositionProvider
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -127,6 +122,7 @@ fun LinkToFolderPlaylistSheet(
                     onQueryChange = { query = it },
                     placeholder = stringResource(R.string.common_search),
                     onSearch = {},
+                    autoFocus = false,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(
@@ -177,8 +173,7 @@ fun LinkToFolderPlaylistSheet(
                                 ),
                                 selectedMode = sortMode,
                                 onSelect = { sortMode = it }
-                            ),
-                            alignment = PopupPositionProvider.Align.Start
+                            )
                         ) {
                             LinkFolderPlaylistChip(
                                 text = stringResource(R.string.common_sort) + ": " + stringResource(sortMode.labelRes),
@@ -379,13 +374,6 @@ internal fun FolderPlaylistEditorSheet(
 ) {
     if (!show) return
     var searchQuery by remember { mutableStateOf("") }
-    val nameFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(target) {
-        if (target == null) {
-            delay(100)
-            runCatching { nameFocusRequester.requestFocus() }
-        }
-    }
 
     val filteredFolders = remember(availableFolders, searchQuery) {
         if (searchQuery.isBlank()) availableFolders
@@ -488,7 +476,7 @@ internal fun FolderPlaylistEditorSheet(
                 onClick = { onSave(target, draftName, selectedFolders.toList()) }
             ) {
                 Icon(
-                    imageVector = MiuixIcons.Regular.Ok,
+                    imageVector = EllaIcons.Ok,
                     contentDescription = stringResource(R.string.common_save),
                     tint = MiuixTheme.colorScheme.onSurface,
                     modifier = Modifier.size(24.dp)
@@ -534,7 +522,6 @@ internal fun FolderPlaylistEditorSheet(
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .focusRequester(nameFocusRequester)
             )
             if (availableFolders.isNotEmpty()) {
                 Row(

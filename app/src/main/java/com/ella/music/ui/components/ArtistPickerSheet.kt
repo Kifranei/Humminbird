@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ella.music.ui.components.EllaIcons
 import com.ella.music.data.model.Song
 import com.ella.music.data.tagIdentityKey
 import com.ella.music.ui.artist.rememberArtistCoverModel
@@ -31,8 +32,6 @@ import com.ella.music.ui.artist.selectArtistCoverSong
 import com.ella.music.viewmodel.MainViewModel
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Music
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -121,7 +120,7 @@ private fun ArtistPickerRow(
                 )
             } else {
                 Icon(
-                    imageVector = MiuixIcons.Regular.Music,
+                    imageVector = EllaIcons.Music,
                     contentDescription = null,
                     tint = MiuixTheme.colorScheme.primary,
                     modifier = Modifier.size(22.dp)

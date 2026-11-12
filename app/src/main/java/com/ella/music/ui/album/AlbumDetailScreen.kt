@@ -5,6 +5,7 @@ import com.ella.music.ui.components.dragSelectGrid
 
 import android.graphics.Bitmap
 import android.widget.Toast
+import com.ella.music.ui.components.EllaIcons
 import com.ella.music.ui.components.EllaMiuixBottomSheet
 
 import androidx.activity.compose.BackHandler
@@ -78,7 +79,7 @@ import com.ella.music.ui.components.LibraryFloatingControlsBottomPadding
 import com.ella.music.ui.components.LibraryFloatingControlsEndPadding
 import com.ella.music.ui.components.LazyListScrollIndicator
 import com.ella.music.ui.components.ScrollIndicatorListEndPadding
-import com.ella.music.ui.components.RestoreListScrollAfterSearch
+import com.ella.music.ui.components.rememberSearchListState
 import com.ella.music.ui.components.LocateCurrentSongFloatingButton
 import com.ella.music.ui.components.SongMoreActionHost
 import com.ella.music.ui.components.DirectionalSortModeField
@@ -100,12 +101,8 @@ import com.ella.music.viewmodel.PlayerViewModel
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Search
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Download
-import top.yukonga.miuix.kmp.icon.extended.SelectAll
+import com.ella.music.ui.components.GlassChevronBackwardIcon
+import com.ella.music.ui.components.toast
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.Dispatchers
@@ -140,7 +137,7 @@ fun AlbumDetailScreen(
         } else {
             context.getString(R.string.library_cache_done, remoteCacheProgress.completed, remoteCacheProgress.failed)
         }
-        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        context.toast(message)
     }
     val currentSong by playerViewModel.currentSong.collectAsState()
     val playbackStats by mainViewModel.playbackStats.collectAsState()
@@ -160,11 +157,12 @@ fun AlbumDetailScreen(
     val sortMode = AlbumDetailSongSortMode.entries.getOrElse(sortIndex) { AlbumDetailSongSortMode.Track }
     val scope = rememberCoroutineScope()
     var sortExpanded by remember { mutableStateOf(false) }
-    var searchExpanded by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
+    var searchExpanded by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     val selection = rememberLibrarySelectionState<Long>()
     var actionSong by remember { mutableStateOf<Song?>(null) }
     var playlistPickerSongs by remember { mutableStateOf<List<Song>?>(null) }
+    var batchEditSongs by remember { mutableStateOf<List<Song>?>(null) }
     var createPlaylistSongs by remember { mutableStateOf<List<Song>?>(null) }
     var pendingDeleteSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
     var albumArtistChoices by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -383,6 +381,11 @@ fun AlbumDetailScreen(
             .flatMap { splitArtistNames(it.lyricist) }
             .distinctBy { it.lowercase(Locale.ROOT) }
     }
+    val participatingProducers = remember(albumSongs, nameSplitRevision) {
+        albumSongs
+            .flatMap { splitArtistNames(it.producer) }
+            .distinctBy { it.lowercase(Locale.ROOT) }
+    }
     val yearDisplayItem = remember(albumRecordedYear, albumSongs) {
         albumRecordedYear?.let { year ->
             buildAlbumMetadataDisplayItem(
@@ -473,12 +476,25 @@ fun AlbumDetailScreen(
             )
         }
     }
-    val listState = rememberLazyListState()
-    RestoreListScrollAfterSearch(
-        searchExpanded = searchExpanded,
-        query = searchQuery,
-        listState = listState
-    )
+    val producerDisplayItems = remember(participatingProducers, albumSongs, librarySongs) {
+        participatingProducers.map { producer ->
+            buildAlbumMetadataDisplayItem(
+                name = producer,
+                songs = mainViewModel.getSongsForMetadataCategory("producer", producer),
+                mainViewModel = mainViewModel,
+                fallbackSong = albumSongs.firstOrNull(),
+                categoryType = "producer",
+                coverCandidates = librarySongs,
+                artistCoverName = producer,
+                artistCoverSong = selectMetadataCategoryCoverSong(librarySongs, "producer", producer) ?: selectArtistCoverSong(librarySongs, producer)
+            )
+        }
+    }
+    val listState = com.ella.music.ui.components.rememberDetailListState(albumId)
+    // #777: expanded search gets its own scroll container — a "search page" inside
+    // the screen — so result scrolling can never overwrite the page position.
+    val searchListState = rememberSearchListState(searchExpanded, searchQuery)
+    val activeListState = if (searchExpanded) searchListState else listState
     val albumSongHeaderCount = 2
     val showSongSideIndex = !selection.selectionMode &&
         sortMode in setOf(
@@ -538,6 +554,8 @@ fun AlbumDetailScreen(
         }
     }
 
+    val albumTopBarClearance = com.ella.music.ui.components.ellaSmallTopBarHeight()
+
     if (showIntroduction) {
         AlbumIntroductionScreen(
             album = album,
@@ -550,10 +568,9 @@ fun AlbumDetailScreen(
         return
     }
 
-    // Keep the explicit album-list restoration path for every system-back route.  Previously
-    // this handler was disabled for the normal detail state, so gesture/system back bypassed
-    // `onBack` and Navigation popped directly without restoring the album-list anchor.
-    BackHandler {
+    // The navigation host restores the album-list anchor when its ordinary/predictive pop commits.
+    // Local modes still consume Back before the destination itself can leave.
+    BackHandler(enabled = selection.selectionMode || searchExpanded || sortExpanded) {
         when {
             selection.selectionMode -> selection.finishSelectionMode()
             searchExpanded -> {
@@ -566,7 +583,7 @@ fun AlbumDetailScreen(
     }
 
     LaunchedEffect(scrollToTopRequest) {
-        if (scrollToTopRequest > 0) listState.animateScrollToItem(0)
+        if (scrollToTopRequest > 0) activeListState.animateScrollToItem(0)
     }
     LaunchedEffect(selection.selectionMode, sortedAlbumSongs) {
         if (!selection.selectionMode) return@LaunchedEffect
@@ -599,8 +616,8 @@ fun AlbumDetailScreen(
             // look like it had erased the album the user navigated to.
             EllaCenteredLoadingIndicator()
         } else LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize().dragSelectList(listState, selection, remember(sortedAlbumSongs) { sortedAlbumSongs.map { it.id } }),
+            state = activeListState,
+            modifier = Modifier.fillMaxSize().dragSelectList(activeListState, selection, remember(sortedAlbumSongs) { sortedAlbumSongs.map { it.id } }),
             contentPadding = PaddingValues(bottom = 120.dp, end = if (showScrollIndicator) ScrollIndicatorListEndPadding else 0.dp)
         ) {
             item {
@@ -609,6 +626,11 @@ fun AlbumDetailScreen(
                     albumCoverModel = albumPreviewModel,
                     hasNeteaseAlbum = !neteaseAlbumUrl.isNullOrBlank(),
                     onNeteaseAlbumClick = { neteaseAlbumUrl?.let { com.ella.music.data.netease.NeteaseLinks.openWebUrl(context, it) } },
+                    onNeteaseCommentsClick = {
+                        neteaseAlbumUrl?.let(com.ella.music.data.netease.NeteaseLinks::parseWebUrl)?.second?.let {
+                            com.ella.music.data.netease.NeteaseLinks.open(context, com.ella.music.data.netease.NeteaseLinkKind.AlbumComment, it)
+                        }
+                    },
                     onAlbumArtistClick = {
                         val albumArtist = album?.albumArtist?.takeIf { it.isNotBlank() }
                             ?: return@AlbumHeader
@@ -790,6 +812,7 @@ fun AlbumDetailScreen(
                 participatingComposers.isNotEmpty() ||
                 participatingArrangers.isNotEmpty() ||
                 participatingLyricists.isNotEmpty() ||
+                participatingProducers.isNotEmpty() ||
                 (showFooterReleaseDate && albumRecordedYear != null)
             ) {
                 item(key = "album-extra-info") {
@@ -802,6 +825,7 @@ fun AlbumDetailScreen(
                         composers = composerDisplayItems,
                         arrangers = arrangerDisplayItems,
                         lyricists = lyricistDisplayItems,
+                        producers = producerDisplayItems,
                         year = yearDisplayItem,
                         mainViewModel = mainViewModel,
                         artistCoverFolderUri = artistCoverFolderUri,
@@ -810,6 +834,7 @@ fun AlbumDetailScreen(
                         onComposerClick = { composer -> onNavigateToMetadataCategory("composer", composer) },
                         onArrangerClick = { arranger -> onNavigateToMetadataCategory("arranger", arranger) },
                         onLyricistClick = { lyricist -> onNavigateToMetadataCategory("lyricist", lyricist) },
+                        onProducerClick = { producer -> onNavigateToMetadataCategory("producer", producer) },
                         onYearClick = { year -> onNavigateToMetadataCategory("year", year) },
                         showReleaseDateSection = showFooterReleaseDate
                     )
@@ -824,7 +849,7 @@ fun AlbumDetailScreen(
                     sortMode == AlbumDetailSongSortMode.FileNameDesc,
                 onLetterClick = { letter ->
                     songFastIndexData.firstOrNull { it.first == letter }?.second?.let { itemIndex ->
-                        scope.launch { listState.scrollToItem(itemIndex) }
+                        scope.launch { activeListState.scrollToItem(itemIndex) }
                     }
                 },
                 modifier = Modifier
@@ -833,7 +858,7 @@ fun AlbumDetailScreen(
             )
         } else if (showScrollIndicator) {
             LazyListScrollIndicator(
-                state = listState,
+                state = activeListState,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .padding(top = 80.dp, bottom = 118.dp)
@@ -850,13 +875,13 @@ fun AlbumDetailScreen(
             color = Color.Transparent,
             titleColor = albumChromeTint,
             titleStartPadding = 64.dp,
-            titleEndPadding = if (selection.selectionMode) 216.dp else 160.dp,
+            titleEndPadding = if (selection.selectionMode) 264.dp else 160.dp,
             modifier = Modifier.align(Alignment.TopCenter),
             onDoubleTapTitle = { scrollToTopRequest++ },
             navigationIcon = {
                 IconButton(onClick = { if (selection.selectionMode) selection.finishSelectionMode() else onBack() }) {
                     Icon(
-                        imageVector = MiuixIcons.Regular.Back,
+                        imageVector = GlassChevronBackwardIcon,
                         contentDescription = stringResource(R.string.common_back),
                         tint = albumChromeTint,
                         modifier = Modifier.size(26.dp)
@@ -865,62 +890,33 @@ fun AlbumDetailScreen(
             },
             actions = {
                 if (selection.selectionMode) {
-                    IconButton(onClick = {
-                        val cacheable = selectedSongs().filter(RemoteAudioCache::isCacheableRemoteSong)
-                        if (cacheable.isEmpty()) {
-                            Toast.makeText(context, R.string.library_cache_nothing, Toast.LENGTH_SHORT).show()
-                        } else {
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.library_cache_started, cacheable.size),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                            mainViewModel.cacheSongsToLocal(cacheable)
-                        }
-                    }) {
-                        Icon(
-                            imageVector = MiuixIcons.Regular.Download,
-                            contentDescription = stringResource(R.string.library_cache_to_local),
-                            tint = albumChromeTint,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    IconButton(onClick = {
-                        val selected = selectedSongs()
-                        if (selected.isNotEmpty()) playlistPickerSongs = selected
-                    }) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_playlist_add),
-                            contentDescription = stringResource(R.string.player_add_to_playlist),
-                            tint = albumChromeTint,
-                            modifier = Modifier.size(27.dp)
-                        )
-                    }
-                    IconButton(onClick = {
-                        val selected = selectedSongs()
-                        if (selected.isNotEmpty()) {
-                            playerViewModel.playNext(selected)
-                            selection.finishSelectionMode()
-                        }
-                    }) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_play_next_add),
-                            contentDescription = stringResource(R.string.song_more_play_next),
-                            tint = albumChromeTint,
-                            modifier = Modifier.size(27.dp)
-                        )
-                    }
-                    IconButton(onClick = {
-                        val selected = selectedSongs()
-                        if (selected.isNotEmpty()) pendingDeleteSongs = selected
-                    }) {
-                        Icon(
-                            imageVector = MiuixIcons.Regular.Delete,
-                            contentDescription = stringResource(R.string.common_delete),
-                            tint = Color(0xFFE5484D),
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
+                    com.ella.music.ui.components.SelectionActionButtons(
+                        tint = albumChromeTint,
+                        onDownload = {
+                            com.ella.music.ui.components.downloadLibrarySongs(context, selectedSongs()) {
+                                mainViewModel.cacheSongsToLocal(it)
+                            }
+                        },
+                        onBatchEdit = {
+                            val selected = selectedSongs()
+                            if (selected.isNotEmpty()) batchEditSongs = selected
+                        },
+                        onPlayNext = {
+                            val selected = selectedSongs()
+                            if (selected.isNotEmpty()) {
+                                playerViewModel.playNext(selected)
+                                selection.finishSelectionMode()
+                            }
+                        },
+                        onAddToPlaylist = {
+                            val selected = selectedSongs()
+                            if (selected.isNotEmpty()) playlistPickerSongs = selected
+                        },
+                        onDelete = {
+                            val selected = selectedSongs()
+                            if (selected.isNotEmpty()) pendingDeleteSongs = selected
+                        },
+                    )
                 } else {
                     IconButton(onClick = {
                         selection.selectionMode = true
@@ -929,7 +925,7 @@ fun AlbumDetailScreen(
                         selection.rangeTargetId = null
                     }) {
                         Icon(
-                            imageVector = MiuixIcons.Regular.SelectAll,
+                            imageVector = EllaIcons.SelectAll,
                             contentDescription = stringResource(R.string.common_multi_select),
                             tint = albumChromeTint,
                             modifier = Modifier.size(24.dp)
@@ -940,7 +936,7 @@ fun AlbumDetailScreen(
                         if (!searchExpanded) searchQuery = ""
                     }) {
                         Icon(
-                            imageVector = MiuixIcons.Basic.Search,
+                            imageVector = EllaIcons.Search,
                             contentDescription = stringResource(R.string.common_search),
                             tint = albumChromeTint,
                             modifier = Modifier.size(24.dp)
@@ -1068,9 +1064,11 @@ fun AlbumDetailScreen(
         }
 
         LocateCurrentSongFloatingButton(
-            listState = listState,
+            listState = activeListState,
             currentItemIndex = currentSongItemIndex,
             locateRequest = locateCurrentSongRequest,
+            additionalTopClearance = albumTopBarClearance,
+            topClearanceReady = true,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = LibraryFloatingControlsEndPadding, bottom = LibraryFloatingControlsBottomPadding)
@@ -1115,6 +1113,7 @@ fun AlbumDetailScreen(
             }
         }
 
+        com.ella.music.ui.category.SongBatchEditSheetHost(batchEditSongs, mainViewModel) { batchEditSongs = null }
         playlistPickerSongs?.let { songsToAdd ->
             EllaMiuixBottomSheet(
                 show = true,

@@ -1,5 +1,6 @@
 package com.ella.music.ui.components
 
+import com.ella.music.ui.components.EllaIcons
 import com.ella.music.data.model.playlistIdentityKey
 
 import android.content.Intent
@@ -58,8 +59,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -76,6 +75,7 @@ fun SongItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit = {},
     onPlayNext: (() -> Unit)? = null,
+    onDownload: (() -> Unit)? = null,
     onMusicVideo: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
     onMore: (() -> Unit)? = null,
@@ -358,7 +358,7 @@ fun SongItem(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = MiuixIcons.Regular.More,
+                                imageVector = EllaIcons.More,
                                 contentDescription = stringResource(R.string.player_quick_more),
                                 tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 modifier = Modifier.size(18.dp)
@@ -386,7 +386,7 @@ fun SongItem(
                     label = stringResource(R.string.online_mv),
                     contentDescription = onlineMusicVideoDescription,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    onClick = { MusicVideoLauncher.openNetease(context, song, Uri.parse(url).getQueryParameter("id").orEmpty()) }
+                    onClick = { MusicVideoLauncher.openOnline(context, song, url) }
                 )
                 Spacer(modifier = Modifier.width(8.dp))
             }
@@ -409,6 +409,24 @@ fun SongItem(
         if (!compactMultiRow && !selectionMode && showPlayNextInLists && onPlayNext != null) {
             Spacer(modifier = Modifier.width(8.dp))
             PlayNextQuickButton(onClick = onPlayNext)
+        }
+        if (!selectionMode && onDownload != null) {
+            Spacer(modifier = Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+                    .clickable(onClick = onDownload),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = EllaIcons.Download,
+                    contentDescription = stringResource(R.string.player_download_lx_song),
+                    tint = MiuixTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
         if (!selectionMode && onRemove != null) {
             Spacer(modifier = Modifier.width(8.dp))
@@ -437,7 +455,7 @@ fun SongItem(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = MiuixIcons.Regular.More,
+                    imageVector = EllaIcons.More,
                     contentDescription = stringResource(R.string.player_quick_more),
                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.size(20.dp)
@@ -474,9 +492,7 @@ internal fun MusicVideoListAction(
     )
 }
 
-internal fun openSongExternalUrl(context: android.content.Context, url: String) {
-    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-}
+
 
 @Composable
 fun PlayNextQuickButton(

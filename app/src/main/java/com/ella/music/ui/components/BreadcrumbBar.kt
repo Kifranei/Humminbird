@@ -1,5 +1,6 @@
 package com.ella.music.ui.components
 
+import com.ella.music.ui.components.EllaIcons
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Indication
 import androidx.compose.foundation.LocalIndication
@@ -44,8 +45,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -245,7 +244,7 @@ private fun RowScope.BreadcrumbSeparator(
                 scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
             }
             .align(Alignment.CenterVertically),
-        imageVector = MiuixIcons.Basic.ArrowRight,
+        imageVector = EllaIcons.ChevronForward,
         contentDescription = null,
         colorFilter = ColorFilter.tint(color),
     )

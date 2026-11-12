@@ -88,6 +88,7 @@ fun SongMoreActionHost(
     val addToPlaylistTitle = stringResource(R.string.song_more_add_to_playlist_title)
     val editTagTitle = stringResource(R.string.song_more_edit_tags_title)
     val lyricTimingTitle = stringResource(R.string.song_more_lyric_timing)
+    val aiInterpretTitle = stringResource(R.string.song_more_ai_title)
     val playlists by mainViewModel.playlists.collectAsState(initial = emptyList())
     val metadataEditorId by mainViewModel.settingsManager.metadataEditorId.collectAsState(initial = TagEditorOptionIds.ASK_EACH_TIME)
     val lyricTimingEditorId by mainViewModel.settingsManager.lyricTimingEditorId.collectAsState(initial = TagEditorOptionIds.ASK_EACH_TIME)
@@ -99,8 +100,10 @@ fun SongMoreActionHost(
     var tagEditorKind by remember { mutableStateOf(TagEditorOptionKind.Metadata) }
     var metadataEditorSong by remember { mutableStateOf<Song?>(null) }
     var lyricTimingEditorSong by remember { mutableStateOf<Song?>(null) }
+    var audioToolsSong by remember { mutableStateOf<Song?>(null) }
     var ratingSong by remember { mutableStateOf<Song?>(null) }
     var infoSong by remember { mutableStateOf<Song?>(null) }
+    var aiSong by remember { mutableStateOf<Song?>(null) }
     var coverPreviewSong by remember { mutableStateOf<Song?>(null) }
     var artistChoices by remember { mutableStateOf<List<String>>(emptyList()) }
     var dangerConfirmTitle by remember { mutableStateOf("") }
@@ -140,7 +143,7 @@ fun SongMoreActionHost(
             }
         } else {
             pendingWriteRetry = null
-            Toast.makeText(context, writePermissionNeeded, Toast.LENGTH_SHORT).show()
+            context.toast(writePermissionNeeded)
         }
     }
 
@@ -169,7 +172,7 @@ fun SongMoreActionHost(
             }.onSuccess { resolvedSong ->
                 action(resolvedSong)
             }.onFailure { error ->
-                Toast.makeText(context, error.localizedMessage ?: failureMessage, Toast.LENGTH_SHORT).show()
+                context.toast(error.localizedMessage ?: failureMessage)
             }
         }
     }
@@ -200,7 +203,7 @@ fun SongMoreActionHost(
                             val artists = artistNamesForSong(song)
                                 .distinctBy { it.tagIdentityKey() }
                             when (artists.size) {
-                                0 -> Toast.makeText(context, noArtistJump, Toast.LENGTH_SHORT).show()
+                                0 -> context.toast(noArtistJump)
                                 1 -> onNavigateToArtist(artists.first())
                                 else -> artistChoices = artists
                             }
@@ -212,7 +215,7 @@ fun SongMoreActionHost(
                                 onNavigateToAlbum(albumId)
                                 closeAction()
                             } else {
-                                Toast.makeText(context, noAlbumJump, Toast.LENGTH_SHORT).show()
+                                context.toast(noAlbumJump)
                             }
                         }
                     )
@@ -228,14 +231,14 @@ fun SongMoreActionHost(
                 onAddToQueue = {
                     runResolvedSongAction(song, addToQueueFailed) { resolvedSong ->
                         playerViewModel.addToPlaylist(resolvedSong)
-                        Toast.makeText(context, addedToQueue, Toast.LENGTH_SHORT).show()
+                        context.toast(addedToQueue)
                         closeAction()
                     }
                 },
                 onPlayNext = {
                     runResolvedSongAction(song, playNextFailed) { resolvedSong ->
                         playerViewModel.playNext(resolvedSong)
-                        Toast.makeText(context, addedToPlayNext, Toast.LENGTH_SHORT).show()
+                        context.toast(addedToPlayNext)
                         closeAction()
                     }
                 },
@@ -257,11 +260,15 @@ fun SongMoreActionHost(
                     ratingSong = song
                     closeAction()
                 },
+                onAiInterpret = {
+                    aiSong = song
+                    closeAction()
+                },
                 onArtist = {
                     val artists = artistNamesForSong(song)
                         .distinctBy { it.tagIdentityKey() }
                     when (artists.size) {
-                        0 -> Toast.makeText(context, noArtistJump, Toast.LENGTH_SHORT).show()
+                        0 -> context.toast(noArtistJump)
                         1 -> onNavigateToArtist(artists.first())
                         else -> artistChoices = artists
                     }
@@ -272,7 +279,7 @@ fun SongMoreActionHost(
                     if (albumId > 0L) {
                         onNavigateToAlbum(albumId)
                     } else {
-                        Toast.makeText(context, noAlbumJump, Toast.LENGTH_SHORT).show()
+                        context.toast(noAlbumJump)
                     }
                     closeAction()
                 },
@@ -287,6 +294,12 @@ fun SongMoreActionHost(
                     {
                         tagEditorKind = TagEditorOptionKind.LyricTiming
                         tagEditorSong = song
+                        closeAction()
+                    }
+                } else null,
+                onAudioTools = if (showLocalFileActions) {
+                    {
+                        audioToolsSong = song
                         closeAction()
                     }
                 } else null,
@@ -330,19 +343,19 @@ fun SongMoreActionHost(
                                 scope.launch {
                                     val result = mainViewModel.deleteSongsResult(listOf(song))
                                     if (result.isSuccess) {
-                                        Toast.makeText(context, context.getString(R.string.library_deleted_songs, 1), Toast.LENGTH_SHORT).show()
+                                        context.toast(context.getString(R.string.library_deleted_songs, 1))
                                     } else {
                                         val error = result.exceptionOrNull()
                                         if (error is WritePermissionRequiredException) {
                                             pendingWriteRetry = {
                                                 mainViewModel.removeSongsFromLibrary(listOf(song))
-                                                Toast.makeText(context, context.getString(R.string.library_deleted_songs, 1), Toast.LENGTH_SHORT).show()
+                                                context.toast(context.getString(R.string.library_deleted_songs, 1))
                                             }
                                             writePermissionLauncher.launch(
                                                 IntentSenderRequest.Builder(error.intentSender).build()
                                             )
                                         } else {
-                                            Toast.makeText(context, error?.localizedMessage ?: context.getString(R.string.song_more_metadata_save_failed), Toast.LENGTH_SHORT).show()
+                                            context.toast(error?.localizedMessage ?: context.getString(R.string.song_more_metadata_save_failed))
                                         }
                                     }
                                 }
@@ -395,11 +408,8 @@ fun SongMoreActionHost(
     spectrumSong?.let { song ->
         SpectrumViewerChoiceSheet(
             show = true,
-            onDismiss = { spectrumSong = null },
-            onSelect = { viewerId ->
-                spectrumSong = null
-                SpectrumViewerLauncher.open(context, song, viewerId)
-            }
+            song = song,
+            onDismiss = { spectrumSong = null }
         )
     }
 
@@ -438,6 +448,15 @@ fun SongMoreActionHost(
         }
     )
 
+    audioToolsSong?.let { song ->
+        SongAudioToolsSheet(
+            song = song,
+            onDismiss = { audioToolsSong = null },
+            onBack = { audioToolsSong = null },
+            onExported = { mainViewModel.scanMusic() }
+        )
+    }
+
     SongMoreInfoActionSheets(
         context = context,
         scope = scope,
@@ -446,6 +465,9 @@ fun SongMoreActionHost(
         onRatingSongChange = { ratingSong = it },
         infoSong = infoSong,
         onInfoSongChange = { infoSong = it },
+        aiSong = aiSong,
+        onAiSongChange = { aiSong = it },
+        aiInterpretTitle = aiInterpretTitle,
         onWritePermissionRequired = { error, retry ->
             pendingWriteRetry = retry
             writePermissionLauncher.launch(

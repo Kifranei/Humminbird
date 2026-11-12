@@ -20,6 +20,9 @@ internal fun SongMoreInfoActionSheets(
     onRatingSongChange: (Song?) -> Unit,
     infoSong: Song?,
     onInfoSongChange: (Song?) -> Unit,
+    aiSong: Song?,
+    onAiSongChange: (Song?) -> Unit,
+    aiInterpretTitle: String,
     onWritePermissionRequired: (WritePermissionRequiredException, suspend () -> Unit) -> Unit
 ) {
     ratingSong?.let { song ->
@@ -35,7 +38,7 @@ internal fun SongMoreInfoActionSheets(
                     scope.launch {
                         val result = mainViewModel.writeSongRating(song, rating)
                         if (result.isSuccess) {
-                            Toast.makeText(context, context.getString(R.string.song_more_rating_saved), Toast.LENGTH_SHORT).show()
+                            context.toast(R.string.song_more_rating_saved)
                             onRatingSongChange(null)
                         } else {
                             val error = result.exceptionOrNull()
@@ -43,23 +46,15 @@ internal fun SongMoreInfoActionSheets(
                                 onWritePermissionRequired(error) {
                                     val retryResult = mainViewModel.writeSongRating(song, rating)
                                     if (retryResult.isSuccess) {
-                                        Toast.makeText(context, context.getString(R.string.song_more_rating_saved), Toast.LENGTH_SHORT).show()
+                                        context.toast(R.string.song_more_rating_saved)
                                         onRatingSongChange(null)
                                     } else {
-                                        Toast.makeText(
-                                            context,
-                                            retryResult.exceptionOrNull()?.localizedMessage
-                                                ?: context.getString(R.string.song_more_rating_failed),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
+                                        context.toast(retryResult.exceptionOrNull()?.localizedMessage
+                                                ?: context.getString(R.string.song_more_rating_failed))
                                     }
                                 }
                             } else {
-                                Toast.makeText(
-                                    context,
-                                    error?.localizedMessage ?: context.getString(R.string.song_more_rating_failed),
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                context.toast(error?.localizedMessage ?: context.getString(R.string.song_more_rating_failed))
                             }
                         }
                     }
@@ -88,6 +83,21 @@ internal fun SongMoreInfoActionSheets(
                 },
                 onDismiss = { onInfoSongChange(null) },
                 onUpdateModifiedTime = { mainViewModel.updateSongModifiedTime(song, it) }
+            )
+        }
+    }
+
+    aiSong?.let { song ->
+        EllaMiuixBottomSheet(
+            show = true,
+            enableNestedScroll = false,
+            title = aiInterpretTitle,
+            onDismissRequest = { onAiSongChange(null) }
+        ) {
+            SongAiInterpretationSheet(
+                song = song,
+                mainViewModel = mainViewModel,
+                onDismiss = { onAiSongChange(null) }
             )
         }
     }

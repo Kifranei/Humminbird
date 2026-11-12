@@ -51,9 +51,6 @@ internal class FastIndexKeyCache(private val maxSize: Int) {
 internal object FastIndexSectionResolver {
     fun sectionFor(sortKey: String): String =
         sortKey.toFastIndexSection()
-
-    fun sectionForText(text: String): String =
-        MusicSortKeyNormalizer.normalize(text).toFastIndexSection()
 }
 
 /**

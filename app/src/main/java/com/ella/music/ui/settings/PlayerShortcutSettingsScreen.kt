@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.ella.music.R
 import com.ella.music.data.ActionMenuIds
 import com.ella.music.data.SettingsManager
+import com.ella.music.ui.components.EllaIcons
 import com.ella.music.ui.components.EllaSmallTopAppBar
 import com.ella.music.ui.components.actionMenuIcon
 import com.ella.music.ui.components.ellaPageBackground
@@ -61,10 +62,8 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.Notes
-import top.yukonga.miuix.kmp.icon.extended.Stopwatch
+import com.ella.music.ui.components.GlassChevronBackwardIcon
+import com.ella.music.ui.components.toast
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 enum class PlayerShortcutEditMode {
@@ -310,11 +309,7 @@ fun PlayerShortcutSettingsScreen(
                 defaultItems = defaultSheetItems.map { it.copy(title = playerShortcutLabel(it.id)) },
                 maxSelectCount = maxItems,
                 onExceedMaxSelect = {
-                    android.widget.Toast.makeText(
-                        context,
-                        context.getString(R.string.settings_player_shortcut_selection_count, maxItems, maxItems),
-                        android.widget.Toast.LENGTH_SHORT
-                    ).show()
+                    context.toast(context.getString(R.string.settings_player_shortcut_selection_count, maxItems, maxItems))
                 },
                 onDismissRequest = { showReorderSheet = false },
                 onSave = { updated ->
@@ -341,7 +336,7 @@ fun PlayerShortcutSettingsScreen(
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(
-                        imageVector = MiuixIcons.Regular.Back,
+                        imageVector = GlassChevronBackwardIcon,
                         contentDescription = stringResource(R.string.common_back),
                         tint = MiuixTheme.colorScheme.onSurface,
                         modifier = Modifier.size(24.dp)
@@ -366,7 +361,7 @@ internal fun PlayerShortcutItemIcon(
         ActionMenuIds.SPEED -> QuickActionIcon(PlayerQuickActionKind.Speed, color = tint, modifier = modifier)
         ActionMenuIds.EQUALIZER -> QuickActionIcon(PlayerQuickActionKind.Equalizer, color = tint, modifier = modifier)
         ActionMenuIds.TIMER -> Icon(
-            imageVector = actionMenuIcon(id) ?: MiuixIcons.Regular.Stopwatch,
+            imageVector = actionMenuIcon(id) ?: EllaIcons.Stopwatch,
             contentDescription = null,
             tint = tint,
             modifier = modifier
@@ -374,7 +369,7 @@ internal fun PlayerShortcutItemIcon(
         ActionMenuIds.ADD_TO_PLAYLIST -> QuickActionIcon(PlayerQuickActionKind.Add, color = tint, modifier = modifier)
         ActionMenuIds.PLAY_NEXT -> QuickActionIcon(PlayerQuickActionKind.PlayNext, color = tint, modifier = modifier)
         else -> {
-            val vector = actionMenuIcon(id) ?: MiuixIcons.Regular.Notes
+            val vector = actionMenuIcon(id) ?: EllaIcons.NotesOutline
             Icon(
                 imageVector = vector,
                 contentDescription = null,
@@ -394,6 +389,7 @@ internal fun playerShortcutLabel(id: String): String = when (id) {
     ActionMenuIds.PLAY_NEXT -> stringResource(R.string.song_more_play_next)
     ActionMenuIds.ADD_TO_QUEUE -> stringResource(R.string.common_add_to_queue)
     ActionMenuIds.SHARE -> stringResource(R.string.common_share)
+    ActionMenuIds.AI -> stringResource(R.string.song_more_ai_title)
     ActionMenuIds.INFO -> stringResource(R.string.player_song_info)
     ActionMenuIds.AUDIO_OUTPUT -> stringResource(R.string.player_audio_output_info)
     ActionMenuIds.CASTING -> stringResource(R.string.casting_devices_title)
@@ -402,6 +398,7 @@ internal fun playerShortcutLabel(id: String): String = when (id) {
     PlayerExtraActionIds.LYRIC_SHARE -> stringResource(R.string.player_lyric_share)
     ActionMenuIds.LANDSCAPE -> stringResource(R.string.player_landscape_lyrics)
     ActionMenuIds.POSTER_WALL -> stringResource(R.string.poster_wall_title)
+    ActionMenuIds.LYRIC_THEATER -> stringResource(R.string.poster_wall_fullscreen_player)
     ActionMenuIds.LYRICS_DISPLAY -> stringResource(R.string.player_lyrics_display)
     ActionMenuIds.MINI_LYRICS_STYLE -> stringResource(R.string.player_mini_lyrics_style)
     ActionMenuIds.SPECTRUM -> stringResource(R.string.song_more_view_spectrum)

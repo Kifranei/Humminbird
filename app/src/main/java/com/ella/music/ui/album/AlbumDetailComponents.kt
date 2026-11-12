@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.layout.ContentScale
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ella.music.ui.components.EllaIcons
 import com.ella.music.R
 import com.ella.music.MusicVideoLauncher
 import com.ella.music.data.audioQualitySummary
@@ -78,10 +80,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
-import top.yukonga.miuix.kmp.icon.extended.Play
-import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -95,6 +93,7 @@ internal fun AlbumCopyrightFooter(
     composers: List<AlbumMetadataDisplayItem>,
     arrangers: List<AlbumMetadataDisplayItem>,
     lyricists: List<AlbumMetadataDisplayItem>,
+    producers: List<AlbumMetadataDisplayItem>,
     mainViewModel: MainViewModel,
     artistCoverFolderUri: String,
     onGenreClick: (String) -> Unit,
@@ -102,6 +101,7 @@ internal fun AlbumCopyrightFooter(
     onComposerClick: (String) -> Unit,
     onArrangerClick: (String) -> Unit,
     onLyricistClick: (String) -> Unit,
+    onProducerClick: (String) -> Unit,
     onYearClick: (String) -> Unit,
     showReleaseDateSection: Boolean = true
 ) {
@@ -182,6 +182,14 @@ internal fun AlbumCopyrightFooter(
             mainViewModel = mainViewModel,
             artistCoverFolderUri = artistCoverFolderUri,
             onItemClick = onLyricistClick
+        )
+        AlbumMetadataSection(
+            title = stringResource(R.string.player_detail_producer),
+            items = producers,
+            circularCover = true,
+            mainViewModel = mainViewModel,
+            artistCoverFolderUri = artistCoverFolderUri,
+            onItemClick = onProducerClick
         )
     }
 }
@@ -518,7 +526,7 @@ private fun AlbumTrackRow(
                     label = stringResource(R.string.online_mv),
                     contentDescription = stringResource(R.string.online_mv),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    onClick = { MusicVideoLauncher.openNetease(context, song, Uri.parse(url).getQueryParameter("id").orEmpty()) }
+                    onClick = { MusicVideoLauncher.openOnline(context, song, url) }
                 )
                 Spacer(modifier = Modifier.width(6.dp))
             }
@@ -543,7 +551,7 @@ private fun AlbumTrackRow(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = MiuixIcons.Regular.More,
+                    imageVector = EllaIcons.More,
                     contentDescription = stringResource(R.string.player_quick_more),
                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.size(20.dp)
@@ -560,6 +568,7 @@ internal fun AlbumHeader(
     albumCoverModel: Any?,
     hasNeteaseAlbum: Boolean,
     onNeteaseAlbumClick: () -> Unit,
+    onNeteaseCommentsClick: () -> Unit = {},
     onAlbumArtistClick: () -> Unit,
     onIntroductionClick: () -> Unit,
     onCoverClick: () -> Unit,
@@ -581,6 +590,7 @@ internal fun AlbumHeader(
             albumCoverModel = albumCoverModel,
             hasNeteaseAlbum = hasNeteaseAlbum,
             onNeteaseAlbumClick = onNeteaseAlbumClick,
+            onNeteaseCommentsClick = onNeteaseCommentsClick,
             onAlbumArtistClick = onAlbumArtistClick,
             onIntroductionClick = onIntroductionClick,
             onCoverClick = onCoverClick,
@@ -596,6 +606,7 @@ internal fun AlbumHeader(
             albumCoverModel = albumCoverModel,
             hasNeteaseAlbum = hasNeteaseAlbum,
             onNeteaseAlbumClick = onNeteaseAlbumClick,
+            onNeteaseCommentsClick = onNeteaseCommentsClick,
             onAlbumArtistClick = onAlbumArtistClick,
             onIntroductionClick = onIntroductionClick,
             onCoverClick = onCoverClick,
@@ -616,6 +627,7 @@ private fun CompactAlbumHeader(
     albumCoverModel: Any?,
     hasNeteaseAlbum: Boolean,
     onNeteaseAlbumClick: () -> Unit,
+    onNeteaseCommentsClick: () -> Unit = {},
     onAlbumArtistClick: () -> Unit,
     onIntroductionClick: () -> Unit,
     onCoverClick: () -> Unit,
@@ -725,7 +737,7 @@ private fun CompactAlbumHeader(
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
                     Icon(
-                        imageVector = MiuixIcons.Basic.ArrowRight,
+                        imageVector = EllaIcons.ChevronForward,
                         contentDescription = null,
                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.size(13.dp)
@@ -744,10 +756,13 @@ private fun CompactAlbumHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(MiuixIcons.Regular.Play, null, modifier = Modifier.size(20.dp))
+                Icon(EllaIcons.Play, null, modifier = Modifier.size(20.dp))
                 Text(stringResource(R.string.album_play_all), fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
             if (hasNeteaseAlbum) {
+                Box(Modifier.width(1.dp).height(14.dp).background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f)))
+                Text(stringResource(R.string.netease_album_comment_button), fontSize = 13.sp,
+                    modifier = Modifier.clickable(onClick = onNeteaseCommentsClick).padding(horizontal = 12.dp, vertical = 10.dp))
                 Box(Modifier.width(1.dp).height(14.dp).background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f)))
                 Text(stringResource(R.string.player_netease_album_page), fontSize = 13.sp,
                     color = MiuixTheme.colorScheme.primary,
@@ -764,6 +779,7 @@ private fun ImmersiveAlbumHeader(
     albumCoverModel: Any?,
     hasNeteaseAlbum: Boolean,
     onNeteaseAlbumClick: () -> Unit,
+    onNeteaseCommentsClick: () -> Unit = {},
     onAlbumArtistClick: () -> Unit,
     onIntroductionClick: () -> Unit,
     onCoverClick: () -> Unit,
@@ -918,13 +934,15 @@ private fun ImmersiveAlbumHeader(
                     color = headerSubTextColor
                 )
                 Icon(
-                    imageVector = MiuixIcons.Basic.ArrowRight,
+                    imageVector = EllaIcons.ChevronForward,
                     contentDescription = null,
                     tint = headerSubTextColor,
                     modifier = Modifier.size(16.dp)
                 )
             }
             if (hasNeteaseAlbum) {
+                Text(stringResource(R.string.netease_album_comment_button), color = Color.White,
+                    modifier = Modifier.clickable(onClick = onNeteaseCommentsClick).padding(10.dp))
                 Text(
                     text = stringResource(R.string.player_netease_album_page),
                     fontSize = 13.sp,
@@ -978,7 +996,7 @@ private fun AlbumAmCircularActions(
         verticalAlignment = Alignment.CenterVertically
     ) {
         AlbumAmCircleButton(
-            drawableRes = R.drawable.ic_shuffle,
+            imageVector = com.ella.music.ui.home.HomeDailyShuffleIcon,
             contentDescription = stringResource(R.string.shuffle),
             size = 48.dp,
             iconSize = 22.dp,
@@ -1011,7 +1029,8 @@ private fun AlbumAmCircularActions(
 
 @Composable
 private fun AlbumAmCircleButton(
-    drawableRes: Int,
+    drawableRes: Int? = null,
+    imageVector: ImageVector? = null,
     contentDescription: String,
     size: androidx.compose.ui.unit.Dp,
     iconSize: androidx.compose.ui.unit.Dp,
@@ -1027,12 +1046,21 @@ private fun AlbumAmCircleButton(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            painter = painterResource(id = drawableRes),
-            contentDescription = contentDescription,
-            tint = tint,
-            modifier = Modifier.size(iconSize)
-        )
+        if (imageVector != null) {
+            Icon(
+                imageVector = imageVector,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(iconSize)
+            )
+        } else {
+            Icon(
+                painter = painterResource(id = requireNotNull(drawableRes)),
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(iconSize)
+            )
+        }
     }
 }
 

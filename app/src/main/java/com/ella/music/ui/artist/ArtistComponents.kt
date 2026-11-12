@@ -26,9 +26,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -71,6 +73,7 @@ import com.ella.music.data.lastfm.ARTIST_BIO_LANGUAGES
 import com.ella.music.data.lastfm.ArtistBioMenuSource
 import com.ella.music.data.lastfm.artistBioSourcesForLanguage
 import com.ella.music.data.lastfm.normalizeArtistBioSource
+import com.ella.music.ui.components.EllaIcons
 import com.ella.music.ui.components.EllaMiuixBottomSheet
 import com.ella.music.data.lastfm.ArtistWikiSource
 import com.ella.music.data.lastfm.LastFmArtistWiki
@@ -87,16 +90,16 @@ import com.ella.music.ui.components.AppleStylePlayButton
 import com.ella.music.ui.components.EllaCenteredLoadingIndicator
 import com.ella.music.ui.components.ArtworkUsage
 import com.ella.music.ui.components.DefaultAlbumCover
+import com.ella.music.ui.components.EllaGlassPillTab
 import com.ella.music.ui.components.SafeCoverImage
 import com.ella.music.ui.components.ellaPageBackground
 import com.ella.music.ui.components.rememberSongArtworkState
+import com.ella.music.ui.components.toast
 import com.ella.music.ui.player.DynamicCoverSource
 import com.ella.music.ui.player.DynamicCoverVideo
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal enum class ArtistTab(@param:StringRes val labelRes: Int) {
@@ -112,11 +115,13 @@ internal fun ArtistJumpActions(
     hasComposerCategory: Boolean,
     hasArrangerCategory: Boolean,
     hasLyricistCategory: Boolean,
+    hasProducerCategory: Boolean,
     hasNeteaseArtist: Boolean,
     onNeteaseWikiClick: (() -> Unit)? = null,
     onComposerClick: () -> Unit,
     onArrangerClick: () -> Unit,
     onLyricistClick: () -> Unit,
+    onProducerClick: () -> Unit,
     onNeteaseClick: () -> Unit
 ) {
     Row(
@@ -134,6 +139,9 @@ internal fun ArtistJumpActions(
         if (hasLyricistCategory) {
             ArtistJumpChip(stringResource(R.string.artist_lyricist_page), onLyricistClick)
         }
+        if (hasProducerCategory) {
+            ArtistJumpChip(stringResource(R.string.artist_producer_page), onProducerClick)
+        }
         if (hasNeteaseArtist) {
             ArtistJumpChip(stringResource(R.string.artist_netease_artist_page), onNeteaseClick)
             onNeteaseWikiClick?.let { ArtistJumpChip(stringResource(R.string.netease_link_artist_wiki), it) }
@@ -143,14 +151,15 @@ internal fun ArtistJumpActions(
 
 @Composable
 private fun ArtistJumpChip(text: String, onClick: () -> Unit) {
+    val colors = top.yukonga.miuix.kmp.glass.GlassTabRowDefaults.neutralColors()
     Text(
         text = text,
         fontSize = 13.sp,
         fontWeight = FontWeight.Bold,
-        color = MiuixTheme.colorScheme.primary,
+        color = colors.contentColor,
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+            .background(colors.restingContainerColor)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp)
     )
@@ -384,11 +393,7 @@ internal fun ArtistBiographyPanel(
                             onLongClick = {
                                 val clipboard = context.getSystemService(ClipboardManager::class.java)
                                 clipboard?.setPrimaryClip(ClipData.newPlainText("Biography Error", errText))
-                                Toast.makeText(
-                                    context,
-                                    R.string.artist_biography_error_copied,
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                context.toast(R.string.artist_biography_error_copied)
                             }
                         )
                         .padding(14.dp)
@@ -494,13 +499,9 @@ internal fun ArtistBiographyPanel(
                                     ArtistDescriptionSaveResult.CLEARED ->
                                         R.string.artist_introduction_cleared
                                 }
-                                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                                context.toast(message)
                             }.onFailure {
-                                Toast.makeText(
-                                    context,
-                                    R.string.artist_introduction_save_failed,
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                context.toast(R.string.artist_introduction_save_failed)
                             }
                         }
                     }
@@ -539,23 +540,10 @@ internal fun ArtistTabRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         tabs.forEach { tab ->
-            val selected = tab == selectedTab
-            Text(
+            EllaGlassPillTab(
                 text = stringResource(tab.labelRes),
-                fontSize = 14.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Clip,
-                modifier = Modifier
-                    .wrapContentWidth()
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(
-                        if (selected) MiuixTheme.colorScheme.primary
-                        else MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
-                    )
-                    .clickable { onTabSelected(tab) }
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                selected = tab == selectedTab,
+                onClick = { onTabSelected(tab) },
             )
         }
     }
@@ -564,6 +552,7 @@ internal fun ArtistTabRow(
 @Composable
 internal fun ArtistHeader(
     artistName: String,
+    wordmarkModel: Any? = null,
     fallbackCoverModel: Any?,
     customCoverAssets: List<ArtistCoverAsset>,
     dynamicCoverEnabled: Boolean,
@@ -703,14 +692,31 @@ internal fun ArtistHeader(
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = artistName.ifBlank { stringResource(R.string.player_unknown_artist) },
-                fontSize = 36.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = headerTextColor,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (wordmarkModel != null) {
+                // Wordmark art replaces the name text (AM artist-page wordmarks). Intrinsic
+                // sizing keeps it hugging the left edge regardless of aspect ratio.
+                coil3.compose.AsyncImage(
+                    model = coil3.request.ImageRequest.Builder(LocalContext.current)
+                        .data(wordmarkModel)
+                        .size(coil3.size.Size.ORIGINAL)
+                        .build(),
+                    contentDescription = artistName.ifBlank { stringResource(R.string.player_unknown_artist) },
+                    modifier = Modifier
+                        .widthIn(max = 300.dp)
+                        .heightIn(max = 64.dp),
+                    contentScale = ContentScale.Fit,
+                    alignment = Alignment.CenterStart
+                )
+            } else {
+                Text(
+                    text = artistName.ifBlank { stringResource(R.string.player_unknown_artist) },
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = headerTextColor,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
 
             Text(
                 text = stringResource(R.string.artist_album_song_summary, albumCount, songCount),
@@ -736,7 +742,7 @@ internal fun ArtistHeader(
                         color = headerSubTextColor
                     )
                     Icon(
-                        imageVector = MiuixIcons.Basic.ArrowRight,
+                        imageVector = EllaIcons.ChevronForward,
                         contentDescription = null,
                         tint = headerSubTextColor,
                         modifier = Modifier.size(16.dp)
@@ -917,7 +923,7 @@ internal fun ArtistAlbumRow(
         }
 
         Icon(
-            imageVector = MiuixIcons.Basic.ArrowRight,
+            imageVector = EllaIcons.ChevronForward,
             contentDescription = null,
             tint = if (selectionMode && selected) {
                 MiuixTheme.colorScheme.primary

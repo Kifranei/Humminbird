@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ella.music.ui.components.EllaIcons
 import com.ella.music.R
 import com.ella.music.data.SettingsManager
 import top.yukonga.miuix.kmp.basic.PopupPositionProvider
@@ -42,7 +44,6 @@ import com.ella.music.data.model.playlistIdentityKey
 import com.ella.music.data.repository.mediaStoreAlbumArtUri
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import androidx.compose.ui.focus.focusRequester
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -51,8 +52,6 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Check
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -151,8 +150,7 @@ fun AddToPlaylistSheet(
                         ),
                         selectedMode = sortMode,
                         onSelect = { sortMode = it }
-                    ),
-                    alignment = PopupPositionProvider.Align.Start
+                    )
                 ) {
                     Box(
                         modifier = Modifier
@@ -311,7 +309,7 @@ private fun AddToPlaylistRow(
         endActions = {
             if (selected) {
                 Icon(
-                    imageVector = MiuixIcons.Basic.Check,
+                    imageVector = EllaIcons.Ok,
                     contentDescription = null,
                     tint = MiuixTheme.colorScheme.primary,
                     modifier = Modifier.size(22.dp)
@@ -400,11 +398,11 @@ fun CreatePlaylistAndAddSheet(
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) {
-        delay(220L)
-        focusRequester.requestFocus()
+        delay(180L)
+        runCatching { focusRequester.requestFocus() }
         keyboardController?.show()
     }
-    EllaMiuixBottomSheet(
+    EllaMiuixDialog(
         show = true,
         title = stringResource(R.string.playlist_create_title),
         onDismissRequest = onDismiss
@@ -424,7 +422,7 @@ fun CreatePlaylistAndAddSheet(
                     .fillMaxWidth()
                     .focusRequester(focusRequester)
             )
-            EllaMiuixSheetActions(
+            EllaMiuixDialogActions(
                 cancelText = stringResource(R.string.common_cancel),
                 confirmText = stringResource(R.string.common_create),
                 onCancel = onDismiss,

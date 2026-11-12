@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
+import com.ella.music.ui.components.EllaIcons
 import com.ella.music.R
 import com.ella.music.data.model.UserPlaylist
 import com.ella.music.ui.components.DefaultAlbumCover
@@ -36,8 +37,6 @@ import com.ella.music.ui.components.SortDropdownItem
 import com.ella.music.ui.components.SortDropdownMenuContent
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Play
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -162,7 +161,7 @@ internal fun PlaylistPlayAllBar(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = MiuixIcons.Regular.Play,
+                imageVector = EllaIcons.Play,
                 contentDescription = stringResource(R.string.playlist_play_all),
                 tint = Color.White,
                 modifier = Modifier.size(20.dp)

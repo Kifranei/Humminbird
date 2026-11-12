@@ -131,7 +131,7 @@ fun shareLyricCard(
         }
         context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.lyric_share_chooser_title)))
     }.onFailure {
-        Toast.makeText(context, context.getString(R.string.lyric_share_failed), Toast.LENGTH_SHORT).show()
+        context.toast(R.string.lyric_share_failed)
     }
 }
 
@@ -268,7 +268,7 @@ fun saveLyricCardToPictures(
         put(MediaStore.Images.Media.DISPLAY_NAME, "humminbird_lyric_${System.currentTimeMillis()}.png")
         put(MediaStore.Images.Media.MIME_TYPE, "image/png")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Humminbird")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Halcyon")
             put(MediaStore.Images.Media.IS_PENDING, 1)
         }
     }
@@ -294,7 +294,7 @@ fun saveLyricCardToPictures(
     }
     true
 }.getOrElse {
-    Toast.makeText(context, context.getString(R.string.lyric_share_save_failed), Toast.LENGTH_SHORT).show()
+    context.toast(R.string.lyric_share_save_failed)
     false
 }
 

@@ -33,12 +33,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ella.music.R
+import com.ella.music.ui.components.EllaIcons
 import com.ella.music.ui.components.EllaMiuixBottomSheet
 import com.ella.music.ui.components.EllaMiuixSheetActions
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 enum class BackupType(val titleRes: Int, val summaryRes: Int) {
@@ -53,6 +52,10 @@ enum class BackupType(val titleRes: Int, val summaryRes: Int) {
     LibraryAndScan(
         titleRes = R.string.settings_backup_type_library_scan,
         summaryRes = R.string.settings_backup_type_library_scan_summary
+    ),
+    AiConfigAndChat(
+        titleRes = R.string.settings_backup_type_ai_config_chat,
+        summaryRes = R.string.settings_backup_type_ai_config_chat_summary
     ),
     PlaybackStats(
         titleRes = R.string.settings_backup_type_playback_stats,
@@ -240,7 +243,7 @@ private fun BackupTypeCheckbox(
     ) {
         if (checked) {
             Icon(
-                imageVector = MiuixIcons.Regular.Ok,
+                imageVector = EllaIcons.Ok,
                 contentDescription = null,
                 tint = MiuixTheme.colorScheme.onPrimary,
                 modifier = Modifier.size(16.dp)

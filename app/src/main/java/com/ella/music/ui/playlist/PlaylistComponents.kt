@@ -24,33 +24,35 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import com.ella.music.R
 import com.ella.music.data.PlaylistExportFormat
 import com.ella.music.data.PlaylistImportMode
 import com.ella.music.data.model.UserPlaylist
+import com.ella.music.ui.components.EllaIcons
 import com.ella.music.ui.components.EllaMiuixAction
 import com.ella.music.ui.components.ellaOverlayCardColor
 import com.ella.music.ui.components.EllaMiuixActionRow
-import androidx.compose.ui.focus.focusRequester
 import top.yukonga.miuix.kmp.basic.TextField
 import com.ella.music.ui.components.EllaMiuixBottomSheet
-import com.ella.music.ui.components.EllaMiuixSheetActions
+import com.ella.music.ui.components.EllaMiuixDialog
+import com.ella.music.ui.components.EllaMiuixDialogActions
 import com.ella.music.ui.components.SafeCoverImage
 import com.ella.music.ui.components.SelectionCheck
 import com.ella.music.ui.components.LocalSettingsCardFrosting
 import com.ella.music.ui.components.frostedCardColor
 import com.ella.music.ui.components.frostedCardModifier
-import kotlinx.coroutines.delay
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.StarRate
 import top.yukonga.miuix.kmp.basic.Card
@@ -58,11 +60,6 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
-import top.yukonga.miuix.kmp.icon.extended.Playlist
-import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -168,9 +165,9 @@ internal fun PlaylistRow(
                     if (coverModel == null) {
                         Icon(
                             imageVector = when {
-                                playlist.isFavorites -> MiuixIcons.Regular.FavoritesFill
+                                playlist.isFavorites -> EllaIcons.FavoriteFill
                                 playlist.isFiveStarRating -> Icons.Rounded.StarRate
-                                else -> MiuixIcons.Regular.Playlist
+                                else -> EllaIcons.Playlist
                             },
                             contentDescription = null,
                             tint = if (accent) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
@@ -187,7 +184,7 @@ internal fun PlaylistRow(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = if (playlist.isFavorites) MiuixIcons.Regular.FavoritesFill else Icons.Rounded.StarRate,
+                                imageVector = if (playlist.isFavorites) EllaIcons.FavoriteFill else Icons.Rounded.StarRate,
                                 contentDescription = null,
                                 tint = Color.White,
                                 modifier = Modifier.size(12.dp)
@@ -218,7 +215,7 @@ internal fun PlaylistRow(
                 if (onMore != null) {
                     IconButton(onClick = onMore) {
                         Icon(
-                            imageVector = MiuixIcons.Regular.More,
+                            imageVector = EllaIcons.More,
                             contentDescription = stringResource(R.string.player_quick_more),
                             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.size(18.dp)
@@ -227,7 +224,7 @@ internal fun PlaylistRow(
                 } else if (onDelete != null) {
                     IconButton(onClick = onDelete) {
                         Icon(
-                            imageVector = MiuixIcons.Regular.Delete,
+                            imageVector = EllaIcons.Delete,
                             contentDescription = stringResource(R.string.common_delete),
                             tint = Color(0xFFE5484D),
                             modifier = Modifier.size(20.dp)
@@ -267,17 +264,16 @@ internal fun CreatePlaylistDialog(
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) {
-        delay(220L)
-        focusRequester.requestFocus()
+        delay(180L)
+        runCatching { focusRequester.requestFocus() }
         keyboardController?.show()
     }
-    EllaMiuixBottomSheet(
+    EllaMiuixDialog(
         show = true,
         title = title ?: stringResource(R.string.playlist_create_title),
         onDismissRequest = onDismiss
     ) {
         Column(
-            modifier = Modifier.padding(bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             TextField(
@@ -289,7 +285,7 @@ internal fun CreatePlaylistDialog(
                     .fillMaxWidth()
                     .focusRequester(focusRequester)
             )
-            EllaMiuixSheetActions(
+            EllaMiuixDialogActions(
                 cancelText = stringResource(R.string.common_cancel),
                 confirmText = confirmText ?: stringResource(R.string.common_create),
                 onCancel = onDismiss,
@@ -413,8 +409,4 @@ private fun ImportModeItem(
     }
 }
 
-@Composable
-internal fun wallpaperAwarePlaylistCardColor(alpha: Float = 0.42f): Color {
-    val frosting = LocalSettingsCardFrosting.current
-    return frostedCardColor(frosting = frosting, defaultAlpha = alpha)
-}
+

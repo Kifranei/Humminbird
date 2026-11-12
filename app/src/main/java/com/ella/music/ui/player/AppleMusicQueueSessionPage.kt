@@ -38,8 +38,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
+import com.ella.music.ui.components.EllaIcons
 import com.ella.music.R
-import com.ella.music.ui.playlist.ImmediateOrLongPressDragGestureDetector
+import sh.calvin.reorderable.DragGestureDetector
 import com.ella.music.data.model.Song
 import com.ella.music.data.model.playlistIdentityKey
 import sh.calvin.reorderable.ReorderableItem
@@ -47,8 +48,6 @@ import com.ella.music.ui.components.rememberEllaReorderableLazyListState
 import androidx.compose.ui.graphics.vector.ImageVector
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Delete
 
 @Composable
 internal fun AppleMusicQueueSessionPage(
@@ -187,7 +186,7 @@ internal fun AppleMusicQueueSessionPage(
             ) {
                 // Clear Queue Button
                 AppleMusicCircleIconButton(
-                    imageVector = MiuixIcons.Regular.Delete,
+                    imageVector = EllaIcons.Delete,
                     contentDescription = stringResource(R.string.player_clear_queue),
                     pagePalette = pagePalette,
                     onClick = onClearQueue
@@ -244,7 +243,7 @@ internal fun AppleMusicQueueSessionPage(
                     val queueSong = item.song
                     val isCurrentSong = index == currentIndex
                     val dragHandleModifier = Modifier.draggableHandle(
-                        dragGestureDetector = ImmediateOrLongPressDragGestureDetector,
+                        dragGestureDetector = DragGestureDetector.LongPress,
                         onDragStopped = {
                             val move = resolveQueueMoveCommit(
                                 fromIndex = pendingMoveStart,
