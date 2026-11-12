@@ -19,6 +19,8 @@ import android.widget.Toast
 import android.view.View
 import androidx.core.content.FileProvider
 import com.ella.music.R
+import com.ella.music.data.ExternalAudioToolCustomApp
+import com.ella.music.data.ExternalAudioToolLaunchMode
 import com.ella.music.data.isContentAudioSource
 import com.ella.music.data.isHttpAudioSource
 import com.ella.music.data.model.Song
@@ -28,40 +30,54 @@ import kotlin.math.roundToInt
 private const val ASPECT_PRO_PACKAGE = "com.andrewkhandr.aspectpro"
 private const val ASPECT_PRO_ACTIVITY = "com.andrewkhandr.aspectpro.MainActivity"
 private const val KASPEK_PACKAGE = "ka.spek"
-private const val HEARUSY_PACKAGE = "com.hearusy.spectrum"
-private const val HEARUSY_ACTIVITY = "com.hearusy.spectrum.MainActivity"
+private const val SALT_PACKAGE = "com.xuncorp.saltaudioanalyzer"
+private const val SALT_ACTIVITY = "com.xuncorp.saltaudioanalyzer.MainActivity"
 private const val MEDIA_INFO_PACKAGE = "net.mediaarea.mediainfo"
 private const val MEDIA_INFO_ACTIVITY = "net.mediaarea.mediainfo.ReportListActivity"
 private const val TAG = "SongExternalActions"
 
 private fun independentExternalTaskFlags(): Int =
-    Intent.FLAG_ACTIVITY_NEW_TASK or
-        Intent.FLAG_ACTIVITY_NEW_DOCUMENT or
-        Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
-        Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
+    externalAudioToolTaskFlags(ExternalAudioToolLaunchMode.NewTaskExcludeRecents)
 
-fun openSongSpectrumWithAspectPro(context: Context, song: Song) {
-    openSongSpectrumWithExternalApp(context, song, SpectrumExternalApp.AspectPro)
+internal fun externalAudioToolTaskFlags(mode: ExternalAudioToolLaunchMode): Int = when (mode) {
+    ExternalAudioToolLaunchMode.CurrentTask -> 0
+    ExternalAudioToolLaunchMode.NewTask ->
+        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+    ExternalAudioToolLaunchMode.NewTaskExcludeRecents ->
+        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT or
+            Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
 }
 
-fun openSongSpectrumWithKaspek(context: Context, song: Song) {
-    openSongSpectrumWithExternalApp(context, song, SpectrumExternalApp.Kaspek)
+internal fun Intent.applyExternalAudioToolLaunchMode(mode: ExternalAudioToolLaunchMode): Intent {
+    flags = flags and (Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT or
+        Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS).inv()
+    addFlags(externalAudioToolTaskFlags(mode))
+    return this
 }
 
-fun openSongSpectrumWithHearusy(context: Context, song: Song) {
-    openSongSpectrumWithExternalApp(context, song, SpectrumExternalApp.Hearusy)
+fun openSongSpectrumWithAspectPro(context: Context, song: Song, launchMode: ExternalAudioToolLaunchMode = ExternalAudioToolLaunchMode.NewTaskExcludeRecents) {
+    openSongSpectrumWithExternalApp(context, song, SpectrumExternalApp.AspectPro, launchMode)
+}
+
+fun openSongSpectrumWithKaspek(context: Context, song: Song, launchMode: ExternalAudioToolLaunchMode = ExternalAudioToolLaunchMode.NewTaskExcludeRecents) {
+    openSongSpectrumWithExternalApp(context, song, SpectrumExternalApp.Kaspek, launchMode)
+}
+
+fun openSongSpectrumWithSalt(context: Context, song: Song, launchMode: ExternalAudioToolLaunchMode = ExternalAudioToolLaunchMode.NewTaskExcludeRecents) {
+    openSongSpectrumWithExternalApp(context, song, SpectrumExternalApp.Salt, launchMode)
 }
 
 private enum class SpectrumExternalApp {
     AspectPro,
     Kaspek,
-    Hearusy
+    Salt
 }
 
 private fun openSongSpectrumWithExternalApp(
     context: Context,
     song: Song,
-    target: SpectrumExternalApp
+    target: SpectrumExternalApp,
+    launchMode: ExternalAudioToolLaunchMode
 ) {
     if (song.path.isHttpAudioSource() || song.path.startsWith("smb://", true) ||
         song.path.startsWith("ftp://", true) || song.path.startsWith("ftps://", true) || song.path.startsWith("sftp://", true)) {
@@ -75,7 +91,7 @@ private fun openSongSpectrumWithExternalApp(
         if (launchIntent == null) {
             Toast.makeText(context, context.getString(R.string.kaspek_open_failed), Toast.LENGTH_SHORT).show()
         } else {
-            launchIntent.addFlags(independentExternalTaskFlags())
+            launchIntent.applyExternalAudioToolLaunchMode(launchMode)
             runCatching { context.startActivity(launchIntent) }.onFailure {
                 Toast.makeText(context, R.string.kaspek_open_failed, Toast.LENGTH_SHORT).show()
             }
@@ -89,10 +105,10 @@ private fun openSongSpectrumWithExternalApp(
             ASPECT_PRO_ACTIVITY,
             R.string.aspect_pro_open_failed
         )
-        SpectrumExternalApp.Hearusy -> Triple(
-            HEARUSY_PACKAGE,
-            HEARUSY_ACTIVITY,
-            R.string.hearusy_open_failed
+        SpectrumExternalApp.Salt -> Triple(
+            SALT_PACKAGE,
+            SALT_ACTIVITY,
+            R.string.salt_open_failed
         )
         SpectrumExternalApp.Kaspek -> error("Kaspek is handled above")
     }
@@ -104,13 +120,49 @@ private fun openSongSpectrumWithExternalApp(
             setDataAndType(uri, mimeType)
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(independentExternalTaskFlags())
+            applyExternalAudioToolLaunchMode(launchMode)
             clipData = ClipData.newUri(context.contentResolver, song.title, uri)
         }
         allowFileUriForLegacyAudioApp(uri)
         context.startActivity(intent)
     }.onFailure {
         Toast.makeText(context, context.getString(failureMessage), Toast.LENGTH_SHORT).show()
+    }
+}
+
+
+/** Opens a user-defined external audio tool with the same file grant as the preset tools. */
+fun openSongWithCustomAudioTool(
+    context: Context,
+    song: Song,
+    app: ExternalAudioToolCustomApp,
+    launchMode: ExternalAudioToolLaunchMode
+) {
+    if (song.path.isHttpAudioSource() || song.path.startsWith("smb://", true) ||
+        song.path.startsWith("ftp://", true) || song.path.startsWith("ftps://", true) || song.path.startsWith("sftp://", true)) {
+        Toast.makeText(context, context.getString(R.string.aspect_pro_requires_local_audio), Toast.LENGTH_SHORT).show()
+        return
+    }
+    runCatching {
+        val uri = song.aspectProUri(context)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            component = ComponentName(app.packageName, app.className)
+            setDataAndType(uri, song.aspectMimeType())
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TITLE, "${song.title} - ${song.artist}")
+            putExtra("title", song.title)
+            putExtra("artist", song.artist)
+            putExtra("album", song.album)
+            putExtra("path", song.path)
+            putExtra("filePath", song.path)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            applyExternalAudioToolLaunchMode(launchMode)
+            clipData = ClipData.newUri(context.contentResolver, app.label, uri)
+        }
+        allowFileUriForLegacyAudioApp(uri)
+        context.startActivity(intent)
+    }.onFailure {
+        Toast.makeText(context, context.getString(R.string.settings_external_tool_open_failed), Toast.LENGTH_SHORT).show()
     }
 }
 

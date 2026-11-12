@@ -14,6 +14,8 @@ import androidx.core.content.FileProvider
 import com.ella.music.R
 import com.ella.music.data.AppLogStore
 import com.ella.music.data.AppLogType
+import com.ella.music.data.ExternalAudioToolCustomApp
+import com.ella.music.data.ExternalAudioToolLaunchMode
 import com.ella.music.data.isHttpAudioSource
 import com.ella.music.data.model.Song
 import java.io.File
@@ -63,7 +65,11 @@ object TagEditorEditTracker {
     }
 }
 
-fun buildTagEditorOptions(context: Context, song: Song): List<TagEditorOption> {
+fun buildTagEditorOptions(
+    context: Context,
+    song: Song,
+    customApps: List<ExternalAudioToolCustomApp> = emptyList()
+): List<TagEditorOption> {
     if (song.path.isHttpAudioSource()) {
         return emptyList()
     }
@@ -121,7 +127,6 @@ fun buildTagEditorOptions(context: Context, song: Song): List<TagEditorOption> {
             putExtra("content_uri", contentUri.toString())
             mediaStoreUri?.let { putExtra("mediaStoreUri", it.toString()) }
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-            addFlags(tagEditorActivityFlags())
             clipData = ClipData.newUri(context.contentResolver, label, dataUri)
         }
     }
@@ -163,7 +168,6 @@ fun buildTagEditorOptions(context: Context, song: Song): List<TagEditorOption> {
                 putExtra("uri", it.toString())
                 putExtra("mediaStoreUri", it.toString())
             }
-            addFlags(tagEditorActivityFlags())
         }
     }
 
@@ -195,7 +199,6 @@ fun buildTagEditorOptions(context: Context, song: Song): List<TagEditorOption> {
             putExtra("content_uri", defaultEditUri.toString())
             mediaStoreUri?.let { putExtra("mediaStoreUri", it.toString()) }
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-            addFlags(tagEditorActivityFlags())
             clipData = ClipData.newUri(context.contentResolver, "LunaBeat", defaultEditUri)
         }
     }
@@ -318,13 +321,37 @@ fun buildTagEditorOptions(context: Context, song: Song): List<TagEditorOption> {
     ).mapNotNull { option ->
         option.copy(intents = option.intents.filter { it.canOpen() })
             .takeIf { it.intents.isNotEmpty() }
+    } + customApps.flatMap { app ->
+        val component = ComponentName(app.packageName, app.className)
+        listOf(TagEditorOptionKind.Metadata, TagEditorOptionKind.LyricTiming).map { kind ->
+            TagEditorOption(
+                id = app.id,
+                label = app.label,
+                summary = app.packageName,
+                kind = kind,
+                intents = listOf(
+                    tagEditorIntent(
+                        label = app.label,
+                        component = component
+                    )
+                ),
+                sourceSong = song
+            )
+        }
+    }.mapNotNull { option ->
+        option.copy(intents = option.intents.filter { it.canOpen() })
+            .takeIf { it.intents.isNotEmpty() }
     }
 }
 
-fun launchTagEditorOption(context: Context, option: TagEditorOption) {
+fun launchTagEditorOption(
+    context: Context,
+    option: TagEditorOption,
+    launchMode: ExternalAudioToolLaunchMode = ExternalAudioToolLaunchMode.CurrentTask
+) {
     val launched = option.intents.any { intent ->
         runCatching {
-            intent.addFlags(tagEditorActivityFlags())
+            intent.applyExternalAudioToolLaunchMode(launchMode)
             val targetPackage = intent.component?.packageName ?: intent.`package`
             targetPackage?.let { packageName ->
                 context.grantTagEditorUriPermission(packageName, intent.data)
@@ -359,8 +386,6 @@ fun launchTagEditorOption(context: Context, option: TagEditorOption) {
         Toast.makeText(context, R.string.tag_editor_open_failed, Toast.LENGTH_SHORT).show()
     }
 }
-
-private fun tagEditorActivityFlags(): Int = 0
 
 private fun Context.grantTagEditorUriPermission(packageName: String, uri: Uri?) {
     if (uri == null) return

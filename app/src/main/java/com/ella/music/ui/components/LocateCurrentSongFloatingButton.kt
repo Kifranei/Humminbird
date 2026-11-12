@@ -13,7 +13,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ella.music.R
 import kotlinx.coroutines.launch
@@ -27,9 +29,15 @@ fun LocateCurrentSongFloatingButton(
     currentItemIndex: Int,
     locateRequest: Int,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    additionalTopClearance: Dp = 0.dp,
+    topClearanceReady: Boolean = true
 ) {
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val additionalTopClearancePx = with(density) { additionalTopClearance.toPx() }.toInt()
+    fun locateScrollOffset(): Int =
+        -(listState.layoutInfo.beforeContentPadding + additionalTopClearancePx)
     var handledLocateRequest by remember {
         // A locate request can be emitted by the previous screen before this destination has
         // resolved its list.  Treat that request as already handled on first composition;
@@ -45,12 +53,12 @@ fun LocateCurrentSongFloatingButton(
         }
     }
 
-    LaunchedEffect(locateRequest, currentItemIndex) {
-        if (!shouldHonorLocateCurrentSongRequest(locateRequest, handledLocateRequest, currentItemIndex)) {
+    LaunchedEffect(locateRequest, currentItemIndex, topClearanceReady) {
+        if (!topClearanceReady || !shouldHonorLocateCurrentSongRequest(locateRequest, handledLocateRequest, currentItemIndex)) {
             return@LaunchedEffect
         }
         handledLocateRequest = locateRequest
-        listState.animateScrollToItem(currentItemIndex)
+        listState.animateScrollToItem(currentItemIndex, scrollOffset = locateScrollOffset())
     }
 
     AnimatedVisibility(
@@ -60,7 +68,7 @@ fun LocateCurrentSongFloatingButton(
         FloatingActionButton(
             onClick = {
                 if (currentItemIndex >= 0) {
-                    scope.launch { listState.animateScrollToItem(currentItemIndex) }
+                    scope.launch { listState.animateScrollToItem(currentItemIndex, scrollOffset = locateScrollOffset()) }
                 }
             },
             minWidth = 46.dp,
