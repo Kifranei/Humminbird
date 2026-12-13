@@ -16,7 +16,7 @@ plugins {
     alias(libs.plugins.kotlinSerialization)
 }
 
-val appVersionName = "1.0.2"
+val appVersionName = "1.0.3-beta1"
 val supportedAbis = listOf("arm64-v8a", "armeabi-v7a")
 val configuredAbis = providers.gradleProperty("ellaAbi")
     .orNull
@@ -130,10 +130,13 @@ android {
         applicationId = "com.kifranei.humminbird.player"
         minSdk = 29
         targetSdk = 37
-        versionCode = 3
+        versionCode = 4
         versionName = appVersionName
         // Universal APKs must contain only complete, supported native architectures.
-        ndk { abiFilters += configuredAbis }
+        // Limit the universal APK to ARM. For split-only builds AGP takes the ABI from splits.
+        if (configuredAbis.toSet().containsAll(supportedAbis)) {
+            ndk { abiFilters += configuredAbis }
+        }
         externalNativeBuild {
             cmake {
                 cppFlags += "-std=c++17"

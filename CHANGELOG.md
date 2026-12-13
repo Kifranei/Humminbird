@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.3-beta1
+
+- 媒体通知：可分别设置左右按钮，选择重复功能时自动交换。新增「关闭应用」，停止播放并退出界面。
+- Media notifications: Configure the left and right buttons independently. Selecting the other button's action swaps them. The new Close app action stops playback and dismisses the app.
+- 性能：艺术家与专辑详情页共用后台曲库索引。打开群星专辑时先加载曲目，页尾进入加载范围后再统计参与人员、年份和流派，避免按每位参与者反复扫描整个曲库。
+- Performance: Artist and album details share a background library index. Compilation albums load tracks first and defer credits, year and genre statistics until the footer is needed, avoiding repeated full-library scans per contributor.
+
 ## 1.0.2
 
 ### 中文
