@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -50,6 +51,7 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.ella.music.data.DesktopLyricSettings
 import com.ella.music.data.SettingsManager
 import com.ella.music.data.lyrics.display.PronunciationPlacement
 import com.ella.music.data.lyrics.display.resolvePronunciationPlacement
@@ -62,6 +64,7 @@ import com.ella.music.ui.components.loadAndroidTypeface
 import com.ella.music.ui.player.AppleMusicLyricSecondaryRowSpacing
 import com.ella.music.ui.player.AppleMusicSingleLyricLine
 import com.ella.music.ui.player.LocalLyricSustainTailExtended
+import com.ella.music.ui.player.LocalLyricTextOutline
 import com.ella.music.ui.player.LocalReferenceLyricMotion
 import com.ella.music.ui.player.isInlineRubyPronunciation
 import kotlin.math.roundToInt
@@ -116,6 +119,7 @@ internal class DesktopComposeLyricView(context: Context) : FrameLayout(context) 
     private var glowEnabled by mutableStateOf(false)
     private var glowRadiusTenths by mutableStateOf(1000)
     private var outlineEnabled by mutableStateOf(false)
+    private var outlineColor by mutableIntStateOf(DesktopLyricSettings.AUTO_OUTLINE)
 
     init {
         setBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -202,10 +206,11 @@ internal class DesktopComposeLyricView(context: Context) : FrameLayout(context) 
         glowEnabled: Boolean = false,
         glowRadiusTenths: Int = 1000,
         outlineEnabled: Boolean = false,
+        outlineColor: Int = DesktopLyricSettings.AUTO_OUTLINE,
         backgroundMode: Int = 0,
         backgroundOpacity: Int = 58
     ) {
-        val outlineChanged = this.outlineEnabled != outlineEnabled
+        val outlineChanged = this.outlineEnabled != outlineEnabled || this.outlineColor != outlineColor
         this.fontScale = fontScale.coerceIn(0.8f, 2.2f)
         this.translationScale = translationScale.coerceIn(0.8f, 2.2f)
         this.opacityPercent = opacityPercent.coerceIn(35, 100)
@@ -226,6 +231,7 @@ internal class DesktopComposeLyricView(context: Context) : FrameLayout(context) 
         this.glowEnabled = glowEnabled
         this.glowRadiusTenths = glowRadiusTenths.coerceIn(0, 2000)
         this.outlineEnabled = outlineEnabled
+        this.outlineColor = outlineColor
         if (outlineChanged) refreshCurrentLyricRendering()
         background = when (backgroundMode.coerceIn(0, 2)) {
             1, 2 -> GradientDrawable().apply {
@@ -240,8 +246,9 @@ internal class DesktopComposeLyricView(context: Context) : FrameLayout(context) 
 
     }
 
-    fun refreshOutlineEnabled(enabled: Boolean) {
+    fun refreshOutline(enabled: Boolean, color: Int) {
         outlineEnabled = enabled
+        outlineColor = color
         refreshCurrentLyricRendering()
     }
 
@@ -534,7 +541,11 @@ internal class DesktopComposeLyricView(context: Context) : FrameLayout(context) 
             }
             (belowSlotPx - aboveSlotPx) / 2f
         } else 0f
+        val outline = if (outlineEnabled && !statusBarMode) {
+            desktopLyricOutlineColor(textColor, outlineColor)
+        } else null
         CompositionLocalProvider(
+            LocalLyricTextOutline provides outline,
             LocalReferenceLyricMotion provides sustainMotion,
             LocalLyricSustainTailExtended provides (sustainTailMode != SettingsManager.APPLE_MUSIC_LYRICS_SUSTAIN_TAIL_IMMEDIATE)
         ) {
@@ -584,9 +595,7 @@ internal class DesktopComposeLyricView(context: Context) : FrameLayout(context) 
                         if (opacityPercent >= 100) color else color.copy(alpha = opacityPercent / 100f)
                     },
                     wordLiftEnabled = wordLiftEnabled,
-                    primaryOutlineColor = if (outlineEnabled && !statusBarMode) {
-                        Color.Black.copy(alpha = 0.9f)
-                    } else null,
+                    primaryOutlineColor = outline,
                     primaryOutlineWidth = 1.25f * resources.displayMetrics.density,
                     primaryGlowColor = if (glowEnabled && !statusBarMode) {
                         Color(textColor).copy(alpha = 0.70f)
@@ -716,6 +725,12 @@ private class DesktopComposeLifecycleOwner :
  */
 internal fun String.normalizeDesktopStatusBarSecondaryText(): String =
     trim().replace(Regex("\\s+"), " ")
+
+internal fun desktopLyricOutlineColor(textColor: Int, customColor: Int): Color {
+    if (customColor != DesktopLyricSettings.AUTO_OUTLINE) return Color(customColor).copy(alpha = 1f)
+    val contrast = if (Color(textColor).luminance() > 0.18f) Color.Black else Color.White
+    return contrast.copy(alpha = 0.9f)
+}
 
 internal fun buildDesktopLyricRubySegments(
     bases: List<String>,

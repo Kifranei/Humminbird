@@ -44,6 +44,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -75,6 +76,7 @@ class DesktopLyricService : Service() {
     private var lyricGlowEnabled = false
     private var lyricGlowRadiusTenths = 1000
     private var lyricOutlineEnabled = false
+    private var lyricOutlineColor = DesktopLyricSettings.AUTO_OUTLINE
     private var lyricBackgroundMode = 0
     private var lyricBackgroundOpacity = 58
     private var configuredLyricTextColor = Color.WHITE
@@ -132,10 +134,13 @@ class DesktopLyricService : Service() {
             }
         }
         serviceScope.launch {
-            settingsManager.desktopLyricOutlineEnabled.distinctUntilChanged().collect { enabled ->
+            combine(settingsManager.desktopLyricOutlineEnabled, settingsManager.desktopLyricOutlineColor) {
+                enabled, color -> enabled to color
+            }.distinctUntilChanged().collect { (enabled, color) ->
                 withContext(Dispatchers.Main.immediate) {
                     lyricOutlineEnabled = enabled
-                    lyricView?.refreshOutlineEnabled(enabled && !statusBarMode)
+                    lyricOutlineColor = color
+                    lyricView?.refreshOutline(enabled && !statusBarMode, color)
                 }
             }
         }
@@ -881,6 +886,7 @@ class DesktopLyricService : Service() {
         lyricGlowEnabled = settingsManager.desktopLyricGlowEnabled.first(),
         lyricGlowRadiusTenths = settingsManager.desktopLyricGlowRadiusTenths.first(),
         lyricOutlineEnabled = settingsManager.desktopLyricOutlineEnabled.first(),
+        lyricOutlineColor = settingsManager.desktopLyricOutlineColor.first(),
         lyricBackgroundMode = settingsManager.desktopLyricBackgroundMode.first(),
         lyricBackgroundOpacity = settingsManager.desktopLyricBackgroundOpacity.first(),
         syncCoverContentColor = settingsManager.desktopLyricSyncCoverContentColor.first(),
@@ -938,6 +944,7 @@ class DesktopLyricService : Service() {
         lyricGlowEnabled = settings.lyricGlowEnabled
         lyricGlowRadiusTenths = settings.lyricGlowRadiusTenths
         lyricOutlineEnabled = settings.lyricOutlineEnabled
+        lyricOutlineColor = settings.lyricOutlineColor
         lyricBackgroundMode = settings.lyricBackgroundMode
         lyricBackgroundOpacity = settings.lyricBackgroundOpacity
         configuredLyricTextColor = settings.lyricTextColor
@@ -1022,6 +1029,7 @@ class DesktopLyricService : Service() {
             glowEnabled = lyricGlowEnabled && !statusBarMode,
             glowRadiusTenths = lyricGlowRadiusTenths,
             outlineEnabled = lyricOutlineEnabled && !statusBarMode,
+            outlineColor = lyricOutlineColor,
             backgroundMode = if (statusBarMode) 0 else lyricBackgroundMode,
             backgroundOpacity = lyricBackgroundOpacity
         )
@@ -1139,6 +1147,7 @@ class DesktopLyricService : Service() {
         val lyricGlowEnabled: Boolean,
         val lyricGlowRadiusTenths: Int,
         val lyricOutlineEnabled: Boolean,
+        val lyricOutlineColor: Int,
         val lyricBackgroundMode: Int,
         val lyricBackgroundOpacity: Int,
         val syncCoverContentColor: Boolean,

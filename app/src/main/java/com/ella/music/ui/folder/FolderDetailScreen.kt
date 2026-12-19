@@ -1,5 +1,6 @@
 package com.ella.music.ui.folder
 
+import com.ella.music.ui.components.CreatePlaylistAndAddSheet
 import com.ella.music.ui.components.dragSelectList
 import com.ella.music.ui.components.dragSelectGrid
 
@@ -889,7 +890,7 @@ fun FolderDetailScreen(
         }
 
         createPlaylistSongs?.let { songsToAdd ->
-            CreatePlaylistAndAddSelectedSheet(
+            CreatePlaylistAndAddSheet(
                 songCount = songsToAdd.size,
                 onDismiss = { createPlaylistSongs = null },
                 onCreate = { name ->

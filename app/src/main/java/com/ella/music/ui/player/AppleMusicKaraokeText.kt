@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ella.music.data.SettingsManager
+import com.ella.music.data.model.LyricRubyPart
 import com.ella.music.data.model.LyricRubySegment
 import com.ella.music.data.model.LyricWord
 import com.ella.music.data.parser.isKanjiOrHangul
@@ -197,14 +198,16 @@ internal fun TimedLyricText(
                     val segRuby = segment.ruby.joinToString(separator = "") { it.text }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         if (segRuby.isNotBlank()) {
-                            BasicText(
+                            TimedReadingText(
                                 text = segRuby,
+                                words = remember(segment) { segment.ruby.timedReadingWords() },
+                                position = positionState,
+                                active = active,
                                 style = rubyStyle,
-                                maxLines = 1,
-                                overflow = TextOverflow.Clip
+                                unsungAlpha = unsungAlpha ?: DefaultKaraokeDimAlphaFactor
                             )
                         }
-                        BasicText(
+                        LyricAuxiliaryText(
                             text = segment.baseText,
                             style = style,
                             maxLines = 1,
@@ -318,6 +321,10 @@ internal fun TimedLyricText(
     // A desktop lyric overlay supplies its own unsung-word opacity; every other surface falls
     // back to the shared lyric setting.
     val unsungDimAlpha = unsungAlpha?.coerceIn(0f, 1f) ?: (sharedUnsungOpacity / 100f)
+    val alignedReadings = remember(timedWords, pronunciationWords, hasExplicitRuby) {
+        if (hasExplicitRuby || pronunciationWords.isEmpty()) null
+        else alignedRubyWords(timedWords.map { it.word }, pronunciationWords, 25L)
+    }
     val content: @Composable () -> Unit = {
         timedWords.forEachIndexed { index, renderWord ->
             AppleMusicKaraokeWord(
@@ -337,6 +344,7 @@ internal fun TimedLyricText(
                 rainbowEnabled = rainbowEnabled,
                 hdrHighlightEnabled = hdrHighlightEnabled,
                 ruby = rubies.getOrNull(index).orEmpty(),
+                rubyWords = alignedReadings?.getOrNull(index).orEmpty(),
                 rubyStyle = rubyStyle,
                 rubyBelow = effectiveRubyBelow,
                 onWordClick = onWordClick,
@@ -626,6 +634,7 @@ private fun AppleMusicKaraokeWord(
     rainbowEnabled: Boolean = false,
     hdrHighlightEnabled: Boolean = false,
     ruby: String = "",
+    rubyWords: List<LyricWord> = emptyList(),
     rubyStyle: TextStyle? = null,
     rubyBelow: Boolean = false,
     onWordClick: ((Long) -> Unit)? = null,
@@ -656,11 +665,13 @@ private fun AppleMusicKaraokeWord(
             } else {
                 rubyStyle.copy(letterSpacing = tracking)
             }
-            BasicText(
+            TimedReadingText(
                 text = ruby,
+                words = if (word.ruby.isEmpty()) rubyWords else remember(word) { word.ruby.timedReadingWords() },
+                position = positionMs,
+                active = active,
                 style = scaledRubyStyle,
-                maxLines = 1,
-                overflow = TextOverflow.Clip
+                unsungAlpha = unsungAlpha
             )
         }
     }
@@ -1335,7 +1346,18 @@ internal fun groupRubySpansByWord(
     words: List<LyricWord>,
     pronunciationWords: List<LyricWord>,
     toleranceMs: Long = 25L
-): List<String>? {
+): List<String>? = alignedRubyWords(words, pronunciationWords, toleranceMs)
+    ?.map { group -> group.joinToString(" ") { it.text } }
+
+internal fun List<LyricRubyPart>.timedReadingWords(): List<LyricWord> = map { part ->
+    LyricWord(part.text, part.startMs ?: return emptyList(), part.endMs ?: return emptyList())
+}
+
+private fun alignedRubyWords(
+    words: List<LyricWord>,
+    pronunciationWords: List<LyricWord>,
+    toleranceMs: Long
+): List<List<LyricWord>>? {
     val rubies = pronunciationWords
         .map { it.copy(text = it.text.trim()) }
         .filter { it.text.isNotBlank() && it.endMs > it.startMs }
@@ -1359,7 +1381,7 @@ internal fun groupRubySpansByWord(
             if (!punctuatedLatinWord) return null
         }
     }
-    return grouped.map { group -> group.joinToString(" ") { it.text } }
+    return grouped
 }
 
 /** True when timed readings follow whole-word boundaries and must not be redistributed per character. */

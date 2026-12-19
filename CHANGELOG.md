@@ -1,5 +1,14 @@
 # Changelog
 
+## 未发布 / Unreleased
+
+- 同步 Halcyon 至 `9fdfda17`（#845、#863 及后续修复）。统一歌词读取、编辑和显示，支持 MP4/M4A 内嵌 STPP 歌词，保留多声部、注音、音译和翻译信息。
+- 歌词滚动和逐字扫光使用同一播放时钟，修复快速跳转回跳、迷你条滚动渐变消失和重叠伴唱选错行。带时间的注音与音译支持扫光，时计和电影感海报支持 Ruby 排版。
+- 同步 Halcyon #849、#851、#852、#853、#861：搜索艺术家图片时不再自动弹出键盘，修复修改时间对话框重叠和多选新建歌单输入焦点。桌面歌词支持自定义描边颜色、实时预览与黑白自动对比，交叉淡入淡出新增「保留尾奏」选项。
+- Synced with Halcyon `9fdfda17` (#845, #863 and follow-up fixes). Unified lyric loading, editing and display, added support for embedded STPP lyrics in MP4/M4A, and preserved vocal parts, ruby, transliterations and translations.
+- Synced Halcyon #849, #851, #852, #853 and #861: Fixed keyboard focus for artist image searches and playlist creation, and overlapping file date controls. Added custom desktop lyric outline colors with live preview and automatic contrast, and a Keep the outro option for crossfade.
+- Scrolling and highlighting now share the playback clock. Fixed jumps after rapid seeks, disappearing mini-player gradients and overlapping backing vocal selection. Timed readings now highlight during playback, and Clock and cinematic posters display ruby.
+
 ## 1.0.3-beta1
 
 - 媒体通知：可分别设置左右按钮，选择重复功能时自动交换。新增「关闭应用」，停止播放并退出界面。
