@@ -85,6 +85,8 @@ internal fun CoverPageContent(
     miniLyricLine: LyricLine?,
     showLyricTranslation: Boolean,
     showLyricPronunciation: Boolean,
+    showLyricRuby: Boolean = true,
+    songHasLyricRuby: Boolean = false,
     lyricPageKeepScreenOn: Boolean,
     appleMusicLyricsWordLift: Boolean,
     lyricFormatAvailability: MusicRepository.LyricFormatAvailability,
@@ -238,6 +240,8 @@ internal fun CoverPageContent(
             miniLyricLine = miniLyricLine,
             showTranslation = showLyricTranslation,
             showPronunciation = showLyricPronunciation,
+            showRuby = showLyricRuby,
+            songHasRuby = songHasLyricRuby,
             lyricPageKeepScreenOn = lyricPageKeepScreenOn,
             appleMusicWordLiftEnabled = appleMusicLyricsWordLift,
             lyricFormatAvailability = lyricFormatAvailability,
@@ -308,6 +312,9 @@ internal fun CoverPageContent(
             },
             onTogglePronunciation = {
                 playerViewModel.setLyricPagePronunciation(!showLyricPronunciation)
+            },
+            onToggleRuby = {
+                playerViewModel.setLyricPageRuby(!showLyricRuby)
             },
             onToggleTranslation = {
                 playerViewModel.setLyricPageTranslation(!showLyricTranslation)
@@ -574,6 +581,8 @@ internal fun LyricsPageContent(
     currentPosition: Long,
     showLyricTranslation: Boolean,
     showLyricPronunciation: Boolean,
+    showLyricRuby: Boolean = true,
+    songHasLyricRuby: Boolean = false,
     lyricPageKeepScreenOn: Boolean,
     appleMusicLyricsWordLift: Boolean,
     lyricFormatAvailability: MusicRepository.LyricFormatAvailability,
@@ -632,6 +641,8 @@ internal fun LyricsPageContent(
         currentPosition = currentPosition,
         showTranslation = showLyricTranslation,
         showPronunciation = showLyricPronunciation,
+        showRuby = showLyricRuby,
+        songHasRuby = songHasLyricRuby,
         keepScreenOn = lyricPageKeepScreenOn,
         appleMusicWordLiftEnabled = appleMusicLyricsWordLift,
         lyricFormatAvailability = lyricFormatAvailability,
@@ -683,6 +694,9 @@ internal fun LyricsPageContent(
         onDismissLyrics = onDismissLyrics,
         onTogglePronunciation = {
             playerViewModel.setLyricPagePronunciation(!showLyricPronunciation)
+        },
+        onToggleRuby = {
+            playerViewModel.setLyricPageRuby(!showLyricRuby)
         },
         onToggleTranslation = {
             playerViewModel.setLyricPageTranslation(!showLyricTranslation)

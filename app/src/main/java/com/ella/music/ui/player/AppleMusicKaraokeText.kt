@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ella.music.data.SettingsManager
+import com.ella.music.data.model.LyricRubySegment
 import com.ella.music.data.model.LyricWord
 import com.ella.music.data.parser.isKanjiOrHangul
 import com.ella.music.data.parser.isRtlText
@@ -129,6 +130,8 @@ internal fun TimedLyricText(
     rubyBelow: Boolean = false,
     splitRubyByCharacter: Boolean = false,
     rubyStyle: TextStyle? = null,
+    showRuby: Boolean = true,
+    explicitRubySegments: List<LyricRubySegment> = emptyList(),
     outlineColor: Color? = null,
     outlineWidth: Float = 0f,
     glowColor: Color? = null,
@@ -155,18 +158,81 @@ internal fun TimedLyricText(
     val timedWords = remember(text, sourceWords, sustainThresholdMs) {
         sourceWords.toAppleMusicRenderWords(text, sustainThresholdMs)
     }
-    val rubies = remember(timedWords, pronunciation, pronunciationWords) {
-        rubiesForTimedWords(
-            words = timedWords.map { it.word },
-            pronunciationWords = pronunciationWords,
-            pronunciation = pronunciation
-        )
+    val hasExplicitRuby = remember(words, explicitRubySegments) {
+        words.any { it.ruby.isNotEmpty() } || explicitRubySegments.any { it.ruby.isNotEmpty() }
+    }
+    val effectiveRubyBelow = if (hasExplicitRuby) false else rubyBelow
+    val rubies = remember(timedWords, pronunciation, pronunciationWords, hasExplicitRuby, showRuby) {
+        if (hasExplicitRuby) {
+            timedWords.map { rw ->
+                if (showRuby && rw.word.ruby.isNotEmpty()) {
+                    rw.word.ruby.joinToString(separator = "") { it.text }
+                } else {
+                    ""
+                }
+            }
+        } else {
+            rubiesForTimedWords(
+                words = timedWords.map { it.word },
+                pronunciationWords = pronunciationWords,
+                pronunciation = pronunciation
+            )
+        }
     }
     // The clock ticks every frame. Hand the words a State they read in the draw/layer phase
     // instead of a value they take as a parameter, so a frame no longer recomposes the whole
     // line's worth of word subtrees just to move one feathered edge.
     val positionState = positionClock ?: rememberUpdatedState(positionMs)
     if (timedWords.isEmpty()) {
+        if (showRuby && rubyStyle != null && explicitRubySegments.any { it.ruby.isNotEmpty() } &&
+            !(singleLine && lineProgressScroll)
+        ) {
+            val horizontalArrangement = when (style.textAlign) {
+                TextAlign.End -> Arrangement.End
+                TextAlign.Center -> Arrangement.Center
+                else -> Arrangement.Start
+            }
+            val staticRubyContent: @Composable () -> Unit = {
+                explicitRubySegments.forEach { segment ->
+                    val segRuby = segment.ruby.joinToString(separator = "") { it.text }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (segRuby.isNotBlank()) {
+                            BasicText(
+                                text = segRuby,
+                                style = rubyStyle,
+                                maxLines = 1,
+                                overflow = TextOverflow.Clip
+                            )
+                        }
+                        BasicText(
+                            text = segment.baseText,
+                            style = style,
+                            maxLines = 1,
+                            overflow = TextOverflow.Clip
+                        )
+                    }
+                }
+            }
+            if (singleLine) {
+                Row(
+                    modifier = modifier.then(if (statusBarMarquee) Modifier.basicMarquee() else Modifier),
+                    horizontalArrangement = horizontalArrangement,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    staticRubyContent()
+                }
+            } else {
+                AppleMusicTimedWordRows(
+                    textAlign = style.textAlign,
+                    rubyBelow = false,
+                    breakBefore = lyricUnitBreakAllowedBefore(explicitRubySegments.map { it.baseText }),
+                    modifier = modifier
+                ) {
+                    staticRubyContent()
+                }
+            }
+            return
+        }
         if (singleLine && lineProgressScroll) {
             LineProgressScrollViewport(
                 positionMs = positionState,
@@ -272,7 +338,7 @@ internal fun TimedLyricText(
                 hdrHighlightEnabled = hdrHighlightEnabled,
                 ruby = rubies.getOrNull(index).orEmpty(),
                 rubyStyle = rubyStyle,
-                rubyBelow = rubyBelow,
+                rubyBelow = effectiveRubyBelow,
                 onWordClick = onWordClick,
                 onLongPress = onLongPress
             )
@@ -285,7 +351,7 @@ internal fun TimedLyricText(
                 positionMs = positionState.value,
                 active = active,
                 horizontalArrangement = horizontalArrangement,
-                rubyBelow = rubyBelow,
+                rubyBelow = effectiveRubyBelow,
                 modifier = modifier,
                 content = content
             )
@@ -299,7 +365,7 @@ internal fun TimedLyricText(
             ) {
                 Row(
                     horizontalArrangement = horizontalArrangement,
-                    verticalAlignment = if (rubyBelow) Alignment.Top else Alignment.Bottom
+                    verticalAlignment = if (effectiveRubyBelow) Alignment.Top else Alignment.Bottom
                 ) {
                     content()
                 }
@@ -308,7 +374,7 @@ internal fun TimedLyricText(
             Row(
                 modifier = modifier.then(if (statusBarMarquee) Modifier.basicMarquee() else Modifier),
                 horizontalArrangement = horizontalArrangement,
-                verticalAlignment = if (rubyBelow) Alignment.Top else Alignment.Bottom
+                verticalAlignment = if (effectiveRubyBelow) Alignment.Top else Alignment.Bottom
             ) {
                 content()
             }
@@ -320,7 +386,7 @@ internal fun TimedLyricText(
         // the full line width so every row shares the exact same alignment anchor.
         AppleMusicTimedWordRows(
             textAlign = style.textAlign,
-            rubyBelow = rubyBelow,
+            rubyBelow = effectiveRubyBelow,
             breakBefore = lyricUnitBreakAllowedBefore(timedWords.map { it.word.text }),
             modifier = modifier
         ) {
@@ -1674,6 +1740,7 @@ internal fun List<LyricWord>.toAppleMusicRenderWords(
 internal fun LyricWord.shouldSplitForAppleMusicCharacters(
     sustainThresholdMs: Int = SettingsManager.DEFAULT_APPLE_MUSIC_LYRICS_SUSTAIN_THRESHOLD_MS
 ): Boolean {
+    if (ruby.isNotEmpty()) return false
     if (endMs - startMs < sustainThresholdMs.coerceAtLeast(0).toLong() || text.length <= 1) return false
     // Latin words should never be split into characters across line wraps.
     // Whole words are kept intact so that "stranger" never breaks into "stra" and "nger".
@@ -1764,6 +1831,7 @@ private fun Char.isAppleMusicCjkCharacter(): Boolean {
 }
 
 private fun AppleMusicRenderWord.splitEnglishPhraseForAppleMusic(): List<AppleMusicRenderWord> {
+    if (word.ruby.isNotEmpty()) return listOf(this)
     val sourceText = word.text
     if (!sourceText.any { it in 'a'..'z' || it in 'A'..'Z' } || !sourceText.any(Char::isWhitespace)) {
         return listOf(this)
@@ -1817,6 +1885,7 @@ internal fun List<LyricWord>.moveLeadingSpacesToPreviousWord(): List<LyricWord> 
 internal fun List<LyricWord>.splitForAppleMusicRuby(): List<LyricWord> {
     if (isEmpty()) return this
     return flatMap { word ->
+        if (word.ruby.isNotEmpty()) return@flatMap listOf(word)
         val pieces = mutableListOf<StringBuilder>()
         word.text.forEach { character ->
             if (character.isWhitespace() && pieces.isNotEmpty()) {

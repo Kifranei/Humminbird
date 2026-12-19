@@ -197,6 +197,8 @@ internal fun CoverPlayerPage(
     miniLyricLine: LyricLine?,
     showTranslation: Boolean,
     showPronunciation: Boolean,
+    showRuby: Boolean = true,
+    songHasRuby: Boolean = false,
     lyricPageKeepScreenOn: Boolean,
     appleMusicWordLiftEnabled: Boolean,
     lyricFormatAvailability: MusicRepository.LyricFormatAvailability,
@@ -264,6 +266,7 @@ internal fun CoverPlayerPage(
     onOpeningLyricCommit: ((Long) -> Unit)? = null,
     onTogglePronunciation: () -> Unit,
     onToggleTranslation: () -> Unit,
+    onToggleRuby: (() -> Unit)? = null,
     onToggleLyricKeepScreenOn: () -> Unit,
     onToggleLyricPerspectiveEffect: () -> Unit,
     onLyricPerspectiveYAngle: (Int) -> Unit,
@@ -1204,6 +1207,7 @@ internal fun CoverPlayerPage(
                         pageVisible = true,
                         showTranslation = showTranslation,
                         showPronunciation = showPronunciation,
+                        showRuby = showRuby,
                         fontFamily = fontFamily,
                         translationFontFamily = translationFontFamily,
                         fontWeight = fontWeight,
@@ -1321,6 +1325,8 @@ internal fun CoverPlayerPage(
                 show = lyricMenuExpanded,
                 showPronunciation = showPronunciation,
                 showTranslation = showTranslation,
+                showRuby = showRuby,
+                songHasRuby = songHasRuby,
                 keepScreenOn = lyricPageKeepScreenOn,
                 perspectiveEffect = lyricPerspectiveEffect,
                 perspectiveYAngle = lyricPerspectiveYAngle,
@@ -1334,11 +1340,10 @@ internal fun CoverPlayerPage(
                 secondaryTextSizeSp = secondaryTextSizeSp,
                 onDismiss = { lyricMenuExpanded = false },
                 onTogglePronunciation = {
-                    lyricMenuExpanded = false
                     onTogglePronunciation()
                 },
+                onToggleRuby = onToggleRuby,
                 onToggleTranslation = {
-                    lyricMenuExpanded = false
                     onToggleTranslation()
                 },
                 onToggleKeepScreenOn = {
@@ -3906,6 +3911,7 @@ internal fun CoverPlayerPage(
                                 currentIndex = currentLyricIndex,
                                 showTranslation = showTranslation,
                                 showPronunciation = showPronunciation,
+                                showRuby = showRuby,
                                 currentPositionMs = currentPosition,
                                 isPlaying = isPlaying,
                                 isPaused = isActuallyPaused,
@@ -4235,6 +4241,7 @@ internal fun CoverPlayerPage(
                                 currentIndex = currentLyricIndex,
                                 showTranslation = showTranslation,
                                 showPronunciation = showPronunciation,
+                                showRuby = showRuby,
                                 currentPositionMs = currentPosition,
                                 isPlaying = isPlaying,
                                 isPaused = isActuallyPaused,
@@ -4372,6 +4379,8 @@ internal fun CoverPlayerPage(
             lyricOffsetMs = lyricOffsetMs,
             showPronunciation = showPronunciation,
             showTranslation = showTranslation,
+            showRuby = showRuby,
+            songHasRuby = songHasRuby,
             lyricPageKeepScreenOn = lyricPageKeepScreenOn,
             lyricFormatAvailability = lyricFormatAvailability,
             preferTtmlLyrics = preferTtmlLyrics,
@@ -4432,6 +4441,7 @@ internal fun CoverPlayerPage(
             onLyricOffset = onLyricOffset,
             onTogglePronunciation = onTogglePronunciation,
             onToggleTranslation = onToggleTranslation,
+            onToggleRuby = onToggleRuby,
             onToggleLyricKeepScreenOn = onToggleLyricKeepScreenOn,
             onToggleLyricPerspectiveEffect = onToggleLyricPerspectiveEffect,
             onLyricPerspectiveYAngle = onLyricPerspectiveYAngle,

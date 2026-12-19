@@ -7,8 +7,11 @@ import com.ella.music.data.dolbyAtmosVariant
 import com.ella.music.data.isContentAudioSource
 import com.ella.music.data.isHttpAudioSource
 import com.ella.music.data.looksLikeNeteaseKeyValue
+import com.ella.music.data.lyrics.LyricsSidecarPaths
+import com.ella.music.data.lyrics.LyricsSidecarStorage
 import com.ella.music.data.model.Song
 import com.ella.music.data.metadata.AudioTagInfo
+import com.ella.music.data.metadata.TtmlContentValidator
 import com.ella.music.data.webdav.WebDavClient
 import com.ella.music.data.webdav.WebDavConfig
 import kotlinx.coroutines.flow.first
@@ -205,33 +208,11 @@ private fun downloadHttpToFile(
     }
 }
 
-internal fun AudioTagInfo.embeddedLyricsContent(preferTtml: Boolean): String? {
-    if (preferTtml) {
-        ttmlLyrics?.takeIf { it.isNotBlank() && it.looksLikeTtmlLyrics() }?.let { return it }
-        val names = listOf(
-            "TTML LYRICS", "TTML LYRIC", "TTMLLYRICS", "TTMLLYRIC", "TTML",
-            "SYNCEDLYRICS", "LYRICS", "UNSYNCEDLYRICS", "UNSYNCED LYRICS",
-            "USLT", "SYLT", "LYRIC", "LYR",
-            // iTunes / M4A extended lyric tags
-            "----:com.apple.iTunes:Lyrics", "ITUNESLYRICS"
-        )
-        names.forEach { target ->
-            customTags.firstMatchingTagValue(target)?.takeIf { it.looksLikeTtmlLyrics() }?.let { return it }
-        }
-        return lyrics?.takeIf { it.isNotBlank() && it.looksLikeTtmlLyrics() }
-    } else {
-        val names = listOf(
-            "SYNCEDLYRICS", "LYRICS", "UNSYNCEDLYRICS", "UNSYNCED LYRICS",
-            "USLT", "SYLT", "LYRIC", "LYR",
-            // iTunes / M4A extended lyric tags
-            "----:com.apple.iTunes:Lyrics", "ITUNESLYRICS"
-        )
-        names.forEach { target ->
-            customTags.firstMatchingTagValue(target)?.takeIf { !it.looksLikeTtmlLyrics() }?.let { return it }
-        }
-        return lyrics?.takeIf { it.isNotBlank() && !it.looksLikeTtmlLyrics() }
-    }
-}
+internal fun AudioTagInfo.embeddedLyricsContent(preferTtml: Boolean): String? =
+    if (preferTtml) embeddedLyrics.ttmlLyrics else embeddedLyrics.lyrics
+
+internal fun AudioTagInfo.embeddedLyricsSelection(preferTtml: Boolean): com.ella.music.data.metadata.EmbeddedLyricSelection? =
+    if (preferTtml) embeddedLyrics.ttmlSelection else embeddedLyrics.lyricsSelection
 
 internal fun Map<String, List<String>>.firstMatchingTagValue(target: String): String? {
     val normalizedTarget = target.normalizedTagName()
@@ -253,23 +234,26 @@ internal fun String.normalizedTagName(): String {
 }
 
 internal fun String.looksLikeTtmlLyrics(): Boolean =
-    contains("<tt", ignoreCase = true) && contains("</tt", ignoreCase = true)
+    TtmlContentValidator.isValidTtmlLyrics(this)
 
-internal fun findExternalLyricContentByFormat(songPath: String, preferTtml: Boolean): String? {
-    val extensions = if (preferTtml) listOf("ttml") else listOf("lrc", "elrc")
-    val baseName = songPath.substringBeforeLast('.')
-    extensions.forEach { ext ->
-        readTextIfExists("$baseName.$ext")?.let { return it }
+internal data class ExternalLyricCandidate(
+    val path: String,
+    val displayName: String,
+    val content: String,
+    val contentDigest: String
+)
+
+internal fun findExternalLyricCandidatesByFormat(
+    songPath: String,
+    preferTtml: Boolean,
+    openStream: (File) -> java.io.InputStream = { it.inputStream() }
+): Sequence<ExternalLyricCandidate> {
+    val song = File(songPath)
+    return LyricsSidecarPaths.candidateNames(song.name, preferTtml).asSequence().mapNotNull { name ->
+        val file = File(song.parentFile, name)
+        val read = LyricsSidecarStorage.readFileWithDigest(file, openStream = openStream) ?: return@mapNotNull null
+        ExternalLyricCandidate(file.absolutePath, name, read.content, read.rawBytesDigest)
     }
-    val parentDir = File(songPath).parentFile ?: return null
-    val songName = File(songPath).nameWithoutExtension
-    return runCatching {
-        parentDir.listFiles()
-            ?.filter { file -> extensions.any { file.extension.equals(it, ignoreCase = true) } }
-            ?.sortedWith(compareBy<File> { extensions.indexOf(it.extension.lowercase()) }.thenBy { it.name })
-            ?.firstOrNull { it.nameWithoutExtension.contains(songName, ignoreCase = true) }
-            ?.let { readTextIfExists(it.absolutePath) }
-    }.getOrNull()
 }
 
 internal fun readTextIfExists(path: String): String? =
@@ -317,8 +301,8 @@ internal fun AudioTagInfo.toSongTagInfo(): com.ella.music.data.model.SongTagInfo
         comment = comment.orEmpty(),
         copyright = copyright.orEmpty(),
         neteaseKey = neteaseKey.orEmpty(),
-        lyrics = lyrics.orEmpty(),
-        ttmlLyrics = ttmlLyrics.orEmpty().ifBlank { customTags.firstMatchingTagValue("TTMLLYRIC") ?: "" },
+        lyrics = embeddedLyrics.lyrics.orEmpty(),
+        ttmlLyrics = embeddedLyrics.ttmlLyrics.orEmpty(),
         songwriters = songwriters.orEmpty().ifBlank { customTags.firstMatchingTagValue("SONGWRITERS") ?: customTags.firstMatchingTagValue("SONGWRITER").orEmpty() },
         rating = rating.normalizeTagRatingToStars(),
         customTagText = customTags.flattenForSearch(),

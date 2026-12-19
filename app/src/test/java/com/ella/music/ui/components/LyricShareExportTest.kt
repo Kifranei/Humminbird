@@ -18,7 +18,7 @@ class LyricShareExportTest {
   val custom=original.copy(brandText="Aurora Music")
   val originalLayout=calculateLyricShareLayout(original)
   val customLayout=calculateLyricShareLayout(custom)
-  assertEquals("♫ Halcyon",originalLayout.footerText)
+  assertEquals("♫ Humminbird",originalLayout.footerText)
   assertEquals("♫ Aurora Music",customLayout.footerText)
   val a=renderLyricShareCardBitmap(original,originalLayout,null)
   val b=renderLyricShareCardBitmap(custom,customLayout,null)
@@ -34,7 +34,7 @@ class LyricShareExportTest {
  }
 
  private fun content(style:LyricShareCardStyle,count:Int)=LyricShareCardContent(
-  title="夜明け / Blinding Lights",artist="Sample Artist",annotation="",footerText="Shared via Halcyon",
+  title="夜明け / Blinding Lights",artist="Sample Artist",annotation="",footerText="Shared via Humminbird",
   blocks=(1..count).map { ShareLyricBlock("Verse $it · I've been on my own for long enough",listOf("第 $it 句 · 约定之处繁樱盛放")) },
   backgroundColors=listOf(Color.rgb(145,30,26),Color.rgb(60,14,26)),style=style)
  @Test fun everyStyleExportsAllSelectedLinesWithEnoughHeight() {
@@ -60,7 +60,7 @@ class LyricShareExportTest {
   for(source in listOf("","netease")) {
    val song=com.ella.music.data.model.Song(1,"Title","Artist","Album",1,1000,"/test.flac","test.flac",onlineSource=source)
    val content=buildLyricShareCardContent(context,song,listOf(line),emptyList(),"","",style=LyricShareCardStyle.NetEase)
-   assertEquals("Halcyon",content.brandText)
+   assertEquals("Humminbird",content.brandText)
    val custom=buildLyricShareCardContent(context,song,listOf(line),emptyList(),""," @My player ",style=LyricShareCardStyle.NetEase)
    assertEquals("My player",custom.brandText)
   }

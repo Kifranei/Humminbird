@@ -48,7 +48,18 @@ data class AudioTagInfo(
     val producer: String? = null,
     /** Stream duration in milliseconds; 0 when the reader could not determine it. */
     val durationMs: Long = 0L
-)
+) {
+    private var resolvedEmbeddedLyrics: ResolvedEmbeddedLyrics? = null
+    internal val embeddedLyrics by lazy {
+        resolvedEmbeddedLyrics ?: resolveEmbeddedLyrics(customTags, lyrics, ttmlLyrics)
+    }
+
+    // Reuse validation from this read. Data-class copies start fresh so edited lyrics are checked.
+    internal fun withResolvedEmbeddedLyrics(resolved: ResolvedEmbeddedLyrics): AudioTagInfo = apply {
+        check(lyrics == resolved.lyrics && ttmlLyrics == resolved.ttmlLyrics)
+        resolvedEmbeddedLyrics = resolved
+    }
+}
 
 data class AudioCoverInfo(
     val bytes: ByteArray,
@@ -125,6 +136,25 @@ class AudioTagRepository(
         tags?.also { tagsCache.put(key, it) }
     }
 
+    /**
+     * Reads tags bypassing [tagsCache] and keeping tagless valid audio files distinguishable from
+     * unreadable files (returns non-null [AudioTagInfo] even when no tag fields are populated).
+     */
+    suspend fun readTagsForInspection(path: String): AudioTagInfo? = withContext(Dispatchers.IO) {
+        if (path.isBlank() || path.isHttpAudioSource()) return@withContext null
+        var tags = readWithFallback("tags-inspect", path) { it.readTags(path) }
+        if (isWavFile(path)) {
+            val wavTags = WavMetadataReader.read(path)?.toAudioTagInfo()
+            if (wavTags != null) {
+                tags = tags?.mergeMissingFieldsFrom(wavTags) ?: wavTags
+            }
+        }
+        if (tags == null) {
+            tags = WavMetadataReader.read(path)?.toAudioTagInfo()
+        }
+        tags
+    }
+
     suspend fun readEmbeddedCover(path: String): AudioCoverInfo? = withContext(Dispatchers.IO) {
         val key = cacheKey(path) ?: return@withContext null
         coverDataCache.get(key)?.let { return@withContext it }
@@ -161,6 +191,9 @@ class AudioTagRepository(
         writer?.removeEmbeddedCover(pfd)?.onSuccess { clear(pathForCache) } ?: Result.failure(UnsupportedOperationException("No audio tag writer"))
 
     fun readTagsBlocking(path: String): AudioTagInfo? = runBlocking(Dispatchers.IO) { readTags(path) }
+
+    fun readTagsForInspectionBlocking(path: String): AudioTagInfo? =
+        runBlocking(Dispatchers.IO) { readTagsForInspection(path) }
 
     fun readEmbeddedCoverDataBlocking(path: String): ByteArray? =
         runBlocking(Dispatchers.IO) { readEmbeddedCover(path)?.bytes }
@@ -347,18 +380,11 @@ class LyricoAudioTagReaderWriter(context: Context? = null) : AudioTagReader, Aud
             "SONGWRITER",
             "AUTHOR"
         )
-        val rawTtml = raw.bestTtmlLyrics()
-        val rawStandard = data.lyrics?.cleanTagValue() ?: raw.bestLyrics()
-        val resolvedTtml = when {
-            !rawTtml.isNullOrBlank() -> rawTtml
-            rawStandard?.looksLikeTtmlLyrics() == true -> rawStandard
-            else -> null
-        }
-        val resolvedLyrics = when {
-            !rawStandard.isNullOrBlank() && !rawStandard.looksLikeTtmlLyrics() -> rawStandard
-            !rawTtml.isNullOrBlank() && rawStandard?.looksLikeTtmlLyrics() == true -> null
-            else -> rawStandard?.takeUnless { it.looksLikeTtmlLyrics() }
-        }
+        val embeddedLyrics = resolveEmbeddedLyrics(
+            rawProperties = raw,
+            standardLyrics = data.lyrics?.cleanTagValue(),
+            readStppFallback = { Mp4StppLyricsReader.read(pfd) }
+        )
         AudioTagInfo(
             title = data.title,
             artist = data.artist,
@@ -372,8 +398,8 @@ class LyricoAudioTagReaderWriter(context: Context? = null) : AudioTagReader, Aud
             trackNumber = data.trackNumber?.substringBefore('/')?.toIntOrNull(),
             discNumber = data.discNumber,
             comment = resolvedComment,
-            lyrics = resolvedLyrics,
-            ttmlLyrics = resolvedTtml,
+            lyrics = embeddedLyrics.lyrics,
+            ttmlLyrics = embeddedLyrics.ttmlLyrics,
             songwriters = resolvedSongwriters,
             copyright = data.copyright,
             language = data.language,
@@ -387,7 +413,7 @@ class LyricoAudioTagReaderWriter(context: Context? = null) : AudioTagReader, Aud
             replayGainReferenceLoudness = data.replayGainReferenceLoudness,
             customTags = raw,
             durationMs = data.durationMilliseconds.toLong()
-        )
+        ).withResolvedEmbeddedLyrics(embeddedLyrics)
     }
 
     override suspend fun readEmbeddedCover(path: String): AudioCoverInfo? =
@@ -506,31 +532,165 @@ private fun Int.toStandardTagRatingValue(): Int {
     return if (safe <= 0) 0 else safe * 20
 }
 
-private fun Map<String, List<String>>.bestTtmlLyrics(): String? =
-    firstTagValue(
-        "TTML LYRICS",
-        "TTML LYRIC",
-        "TTMLLYRICS",
-        "TTMLLYRIC",
-        "TTML"
-    )
+internal enum class EmbeddedLyricOrigin {
+    DEDICATED_TAG,
+    STANDARD_TAG,
+    STPP,
+    MERGED_STANDARD
+}
 
-private fun Map<String, List<String>>.bestLyrics(): String? =
-    firstTagValue(
-        "SYNCEDLYRICS",
-        "UNSYNCEDLYRICS",
-        "UNSYNCED LYRICS",
-        "LYRICS",
-        "USLT",
-        "SYLT",
-        "©lyr",
-        "\u00a9lyr",
-        "LYRIC",
-        "LYR",
-        // iTunes / M4A extended lyric tags
-        "----:com.apple.iTunes:Lyrics",
-        "ITUNESLYRICS"
+internal data class EmbeddedLyricSelection(
+    val content: String,
+    val tagKey: String?,
+    val valueIndex: Int = 0,
+    val origin: EmbeddedLyricOrigin,
+    val keyValueCount: Int = 1
+)
+
+internal data class ResolvedEmbeddedLyrics(
+    val lyrics: String?,
+    val ttmlLyrics: String?,
+    val lyricsSelection: EmbeddedLyricSelection? = null,
+    val ttmlSelection: EmbeddedLyricSelection? = null
+)
+
+private val dedicatedLyricKeys = listOf("TTMLLYRICS", "TTMLLYRIC", "TTML")
+private val standardLyricKeys = listOf(
+    "SYNCEDLYRICS", "LYRICS", "UNSYNCEDLYRICS", "USLT", "SYLT", "LYRIC", "LYR",
+    "ITUNESLYRICS", "LYRICSENG", "SYNCEDLYRIC", "UNSYNCEDLYRIC"
+)
+
+private data class TaggedLyricValue(
+    val rawKey: String,
+    val valueIndex: Int,
+    val value: String
+)
+
+/** Resolve both formats independently. The STPP reader returns only validated documents. */
+internal fun resolveEmbeddedLyrics(
+    rawProperties: Map<String, List<String>>,
+    standardLyrics: String?,
+    ttmlLyrics: String? = null,
+    readStppFallback: () -> String? = { null }
+): ResolvedEmbeddedLyrics {
+    // TagLib may join multiple values with '/'. Prefer individual values to that joined string.
+    val tags = mutableMapOf<String, MutableList<TaggedLyricValue>>()
+    for ((key, values) in rawProperties) {
+        val name = key.normalizedTagName()
+        if (name in dedicatedLyricKeys || name in standardLyricKeys) {
+            val bucket = tags.getOrPut(name) { mutableListOf() }
+            values.forEachIndexed { idx, raw ->
+                raw.cleanTagValue()?.let { cleaned ->
+                    bucket.add(TaggedLyricValue(rawKey = key, valueIndex = idx, value = cleaned))
+                }
+            }
+        }
+    }
+    fun candidates(keys: List<String>) = keys.asSequence()
+        .flatMap { tags[it].orEmpty().asSequence() }
+    fun nonBlankCountForRawKey(rawKey: String): Int =
+        rawProperties.entries
+            .filter { it.key.equals(rawKey, ignoreCase = true) }
+            .sumOf { entry -> entry.value.count { v -> v.cleanTagValue() != null } }
+            .coerceAtLeast(1)
+
+    var ttmlSelection: EmbeddedLyricSelection? = ttmlLyrics.cleanTagValue()
+        ?.takeIf(TtmlContentValidator::isValidTtmlLyrics)
+        ?.let { content ->
+            val matchedDedicated = candidates(dedicatedLyricKeys).firstOrNull { it.value == content }
+            if (matchedDedicated != null) {
+                EmbeddedLyricSelection(
+                    content = content,
+                    tagKey = matchedDedicated.rawKey,
+                    valueIndex = matchedDedicated.valueIndex,
+                    origin = EmbeddedLyricOrigin.DEDICATED_TAG,
+                    keyValueCount = nonBlankCountForRawKey(matchedDedicated.rawKey)
+                )
+            } else {
+                EmbeddedLyricSelection(
+                    content = content,
+                    tagKey = "TTMLLYRICS",
+                    valueIndex = 0,
+                    origin = EmbeddedLyricOrigin.DEDICATED_TAG,
+                    keyValueCount = nonBlankCountForRawKey("TTMLLYRICS")
+                )
+            }
+        }
+        ?: candidates(dedicatedLyricKeys)
+            .firstOrNull { TtmlContentValidator.isValidTtmlLyrics(it.value) }
+            ?.let {
+                EmbeddedLyricSelection(
+                    content = it.value,
+                    tagKey = it.rawKey,
+                    valueIndex = it.valueIndex,
+                    origin = EmbeddedLyricOrigin.DEDICATED_TAG,
+                    keyValueCount = nonBlankCountForRawKey(it.rawKey)
+                )
+            }
+
+    var plainSelection: EmbeddedLyricSelection? = null
+    for (entry in candidates(standardLyricKeys)) {
+        if (entry.value.isTtmlCandidate()) {
+            if (ttmlSelection == null && TtmlContentValidator.isValidTtmlLyrics(entry.value)) {
+                ttmlSelection = EmbeddedLyricSelection(
+                    content = entry.value,
+                    tagKey = entry.rawKey,
+                    valueIndex = entry.valueIndex,
+                    origin = EmbeddedLyricOrigin.STANDARD_TAG,
+                    keyValueCount = nonBlankCountForRawKey(entry.rawKey)
+                )
+            }
+        } else if (plainSelection == null) {
+            plainSelection = EmbeddedLyricSelection(
+                content = entry.value,
+                tagKey = entry.rawKey,
+                valueIndex = entry.valueIndex,
+                origin = EmbeddedLyricOrigin.STANDARD_TAG,
+                keyValueCount = nonBlankCountForRawKey(entry.rawKey)
+            )
+        }
+        if (ttmlSelection != null && plainSelection != null) break
+    }
+
+    val fallbackStandard = standardLyrics.cleanTagValue()
+    if (fallbackStandard != null) {
+        if (fallbackStandard.isTtmlCandidate()) {
+            if (ttmlSelection == null && TtmlContentValidator.isValidTtmlLyrics(fallbackStandard)) {
+                ttmlSelection = EmbeddedLyricSelection(
+                    content = fallbackStandard,
+                    tagKey = "LYRICS",
+                    valueIndex = 0,
+                    origin = EmbeddedLyricOrigin.MERGED_STANDARD
+                )
+            }
+        } else if (plainSelection == null) {
+            plainSelection = EmbeddedLyricSelection(
+                content = fallbackStandard,
+                tagKey = "LYRICS",
+                valueIndex = 0,
+                origin = EmbeddedLyricOrigin.MERGED_STANDARD
+            )
+        }
+    }
+
+    if (ttmlSelection == null) {
+        readStppFallback()?.let { stpp ->
+            ttmlSelection = EmbeddedLyricSelection(
+                content = stpp,
+                tagKey = null,
+                valueIndex = 0,
+                origin = EmbeddedLyricOrigin.STPP
+            )
+        }
+    }
+
+    return ResolvedEmbeddedLyrics(
+        lyrics = plainSelection?.content,
+        ttmlLyrics = ttmlSelection?.content,
+        lyricsSelection = plainSelection,
+        ttmlSelection = ttmlSelection
     )
+}
 
 private fun Map<String, List<String>>.bestNeteaseKey(comment: String?): String? {
     firstTagValue(
@@ -620,10 +780,10 @@ private fun String.normalizedTagName(): String {
     return s.filter { it.isLetterOrDigit() }
 }
 
-private fun String.looksLikeTtmlLyrics(): Boolean =
-    contains("<tt", ignoreCase = true) && contains("</tt", ignoreCase = true)
+private fun String?.cleanTagValue(): String? = cleanEmbeddedTagValue()
 
-private fun String?.cleanTagValue(): String? =
+/** Normalizes embedded lyric tag values consistently across playback reading and save-time re-reads. */
+internal fun String?.cleanEmbeddedTagValue(): String? =
     this?.trim('\uFEFF', '\u0000', ' ', '\t', '\r', '\n')?.takeIf { it.isNotBlank() }
 
 private fun String.extractNeteaseKeyCandidate(): String? {
